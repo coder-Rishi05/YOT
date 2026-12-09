@@ -1,5 +1,5 @@
-import { app, type BrowserWindowConstructorOptions } from 'electron';
-import type { SessionType } from '../../../shared/ipc';
+import { app, type BrowserWindow, type BrowserWindowConstructorOptions } from 'electron';
+import type { SessionType, WindowAppearanceOptions } from '../../../shared/ipc';
 import type { PlatformWindowAdapter } from '../types';
 import type { WindowBoundsState } from '../../window/bounds';
 
@@ -37,5 +37,14 @@ export const linuxWindowAdapter: PlatformWindowAdapter = {
       title: 'Yot',
       backgroundColor: allowTransparent ? '#00000000' : '#0b0e14',
     };
+  },
+
+  applyAppearance: (win: BrowserWindow, options: WindowAppearanceOptions) => {
+    const clampedOpacity = Math.max(0.3, Math.min(1, options.opacity));
+    try {
+      win.setOpacity(clampedOpacity);
+    } catch {
+      // Wayland compositors or Xvfb without compositor may ignore setOpacity; CSS fallback handles transparency.
+    }
   },
 };

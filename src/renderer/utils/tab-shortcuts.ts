@@ -4,6 +4,7 @@ export type TabShortcutAction =
   | { type: 'next-tab' }
   | { type: 'prev-tab' }
   | { type: 'rename-tab' }
+  | { type: 'open-settings' }
   | { type: 'jump-tab'; index: number };
 
 export interface KeyboardEventLike {
@@ -31,6 +32,10 @@ export function matchTabShortcut(event: KeyboardEventLike): TabShortcutAction | 
     if (key === 'r') return { type: 'rename-tab' };
     if (key === 'tab') return { type: 'prev-tab' };
     return null;
+  }
+
+  if (key === ',') {
+    return { type: 'open-settings' };
   }
 
   if (key === 'tab') {

@@ -1,0 +1,43 @@
+{
+  "id": "nordic-frost",
+  "name": "Nordic Frost",
+  "ui": {
+    "bg": "#1b212c",
+    "surface": "#232a38",
+    "surfaceAlt": "#2c3445",
+    "border": "#3b455b",
+    "text": "#e5e9f0",
+    "textMuted": "#9aa6bd",
+    "accent": "#88c0d0"
+  },
+  "terminal": {
+    "foreground": "#e5e9f0",
+    "background": "#1b212c",
+    "cursor": "#88c0d0",
+    "cursorAccent": "#1b212c",
+    "selectionBackground": "rgba(136, 192, 208, 0.28)",
+    "black": "#2e3440",
+    "red": "#bf616a",
+    "green": "#a3be8c",
+    "yellow": "#ebcb8b",
+    "blue": "#81a1c1",
+    "magenta": "#b48ead",
+    "cyan": "#88c0d0",
+    "white": "#d8dee9",
+    "brightBlack": "#58647a",
+    "brightRed": "#d07880",
+    "brightGreen": "#b5cf9f",
+    "brightYellow": "#f3d8a2",
+    "brightBlue": "#95b4d3",
+    "brightMagenta": "#c7a4c0",
+    "brightCyan": "#9fd3e1",
+    "brightWhite": "#eceff4"
+  },
+  "opacity": 0.95,
+  "blur": true,
+  "fontFamily": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, monospace",
+  "fontSize": 14,
+  "lineHeight": 1.22,
+  "cursorStyle": "underline",
+  "cursorBlink": true
+}

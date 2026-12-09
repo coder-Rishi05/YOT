@@ -1,7 +1,16 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
-import { IPC_CHANNELS, type AppInfo, type PtySpawnOptions, type WindowState } from '../shared/ipc';
-import { getPlatformWindow } from './platform';
+import type { YotConfig } from '../shared/config-schema';
+import {
+  IPC_CHANNELS,
+  type AppInfo,
+  type ConfigSnapshotPayload,
+  type PtySpawnOptions,
+  type WindowAppearanceOptions,
+  type WindowState,
+} from '../shared/ipc';
+import { ConfigService } from './config/config-service';
+import { getPlatformPaths, getPlatformWindow } from './platform';
 import { PtyManager } from './pty/pty-manager';
 import { loadWindowBounds, saveWindowBounds, type WindowBoundsState } from './window/bounds';
 
@@ -14,6 +23,7 @@ const WINDOW_CONSTRAINTS = {
 
 let mainWindow: BrowserWindow | null = null;
 let ptyManager: PtyManager | null = null;
+let configService: ConfigService | null = null;
 
 const platformWindow = getPlatformWindow();
 platformWindow.configureAppFlags();
@@ -51,12 +61,22 @@ function createMainWindow(): BrowserWindow {
   const primary = screen.getPrimaryDisplay();
   const boundsFile = getBoundsFilePath();
 
-  const initialBounds = loadWindowBounds(
-    boundsFile,
-    displays.map((d) => d.workArea),
-    primary.workArea,
-    WINDOW_CONSTRAINTS,
-  );
+  const currentConfig = configService?.getSnapshot().config;
+  const restoreBounds = currentConfig?.window.restoreBounds ?? true;
+
+  const initialBounds = restoreBounds
+    ? loadWindowBounds(
+        boundsFile,
+        displays.map((d) => d.workArea),
+        primary.workArea,
+        WINDOW_CONSTRAINTS,
+      )
+    : loadWindowBounds(
+        '',
+        displays.map((d) => d.workArea),
+        primary.workArea,
+        WINDOW_CONSTRAINTS,
+      );
 
   const windowOptions = platformWindow.getBrowserWindowOptions(initialBounds);
 
@@ -159,6 +179,13 @@ function createMainWindow(): BrowserWindow {
 }
 
 function registerIpcHandlers(): void {
+  const configFile = getPlatformPaths().getConfigFilePath();
+  configService = new ConfigService(configFile);
+  configService.load();
+  configService.startWatching((snapshot) => {
+    sendToRenderer(IPC_CHANNELS.CONFIG_CHANGE, snapshot);
+  });
+
   ptyManager = new PtyManager({
     onData: (event) => sendToRenderer(IPC_CHANNELS.PTY_DATA, event),
     onExit: (event) => sendToRenderer(IPC_CHANNELS.PTY_EXIT, event),
@@ -180,7 +207,14 @@ function registerIpcHandlers(): void {
     if (!ptyManager) {
       throw new Error('PtyManager is not initialized');
     }
-    return ptyManager.spawn(options);
+    const configuredShell = configService?.getSnapshot().config.general.defaultShell;
+    const effectiveShellId =
+      options.shellId ??
+      (configuredShell && configuredShell !== 'auto' ? configuredShell : undefined);
+    return ptyManager.spawn({
+      ...options,
+      shellId: effectiveShellId,
+    });
   });
 
   ipcMain.on(IPC_CHANNELS.PTY_WRITE, (_event, tabId: string, data: string) => {
@@ -215,6 +249,33 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.WINDOW_GET_STATE, (): WindowState => {
     return buildWindowState(mainWindow);
   });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_SET_APPEARANCE, (_event, options: WindowAppearanceOptions) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    platformWindow.applyAppearance(mainWindow, options);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CONFIG_GET, (): ConfigSnapshotPayload => {
+    if (!configService) {
+      throw new Error('ConfigService is not initialized');
+    }
+    return configService.getSnapshot();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CONFIG_SAVE,
+    (_event, nextConfig: YotConfig): ConfigSnapshotPayload => {
+      if (!configService) {
+        throw new Error('ConfigService is not initialized');
+      }
+      return configService.save(nextConfig);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CONFIG_OPEN_FILE, async () => {
+    if (!configService) return;
+    await shell.openPath(configService.getConfigPath());
+  });
 }
 
 void app.whenReady().then(() => {
@@ -224,6 +285,7 @@ void app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   ptyManager?.disposeAll();
+  void configService?.stopWatching();
 });
 
 app.on('window-all-closed', () => {

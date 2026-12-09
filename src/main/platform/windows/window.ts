@@ -1,4 +1,5 @@
-import type { BrowserWindowConstructorOptions } from 'electron';
+import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron';
+import type { WindowAppearanceOptions } from '../../../shared/ipc';
 import type { PlatformWindowAdapter } from '../types';
 import type { WindowBoundsState } from '../../window/bounds';
 
@@ -26,4 +27,18 @@ export const windowsWindowAdapter: PlatformWindowAdapter = {
     title: 'Yot',
     backgroundColor: '#0b0e14',
   }),
+
+  applyAppearance: (win: BrowserWindow, options: WindowAppearanceOptions) => {
+    const clampedOpacity = Math.max(0.3, Math.min(1, options.opacity));
+    try {
+      win.setOpacity(clampedOpacity);
+    } catch {
+      // Ignore if OS blocks window opacity call.
+    }
+    try {
+      win.setBackgroundMaterial(options.blur && clampedOpacity < 1 ? 'acrylic' : 'none');
+    } catch {
+      // Older Windows 10 builds may not support DWM background materials.
+    }
+  },
 };

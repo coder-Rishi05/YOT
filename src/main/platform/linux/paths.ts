@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import type { ShellProfile } from '../../../shared/ipc';
 import type { PlatformPaths } from '../types';
 
@@ -11,6 +11,34 @@ const FRIENDLY_LABELS: Record<string, string> = {
   sh: 'POSIX sh',
   dash: 'Dash',
 };
+
+export function resolveLinuxConfigDir(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string {
+  if (env.YOT_CONFIG_DIR && env.YOT_CONFIG_DIR.trim().length > 0) {
+    return env.YOT_CONFIG_DIR.trim();
+  }
+  const xdgConfig =
+    env.XDG_CONFIG_HOME && env.XDG_CONFIG_HOME.trim().length > 0
+      ? env.XDG_CONFIG_HOME.trim()
+      : join(home, '.config');
+  return join(xdgConfig, 'yot');
+}
+
+export function resolveLinuxConfigFile(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+  fileExists: (p: string) => boolean = existsSync,
+): string {
+  const dir = resolveLinuxConfigDir(env, home);
+  const jsoncPath = join(dir, 'config.jsonc');
+  const jsonPath = join(dir, 'config.json');
+  if (!fileExists(jsoncPath) && fileExists(jsonPath)) {
+    return jsonPath;
+  }
+  return jsoncPath;
+}
 
 export function parseEtcShells(content: string): string[] {
   return content
@@ -77,6 +105,8 @@ export function discoverLinuxShells(
 
 export const linuxPaths: PlatformPaths = {
   getDefaultCwd: () => homedir(),
+  getConfigDir: () => resolveLinuxConfigDir(),
+  getConfigFilePath: () => resolveLinuxConfigFile(),
   getAvailableShells: () => discoverLinuxShells(),
   getDefaultShell: () => discoverLinuxShells()[0],
 };

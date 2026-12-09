@@ -1,12 +1,15 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { YotConfig } from '../shared/config-schema';
 import {
   IPC_CHANNELS,
   type AppInfo,
+  type ConfigSnapshotPayload,
   type PtyDataEvent,
   type PtyExitEvent,
   type PtySpawnOptions,
   type PtySpawnResult,
   type ShellProfile,
+  type WindowAppearanceOptions,
   type WindowState,
   type YotApi,
 } from '../shared/ipc';
@@ -42,6 +45,18 @@ const api: YotApi = {
     const handler = (_ipcEvent: IpcRendererEvent, payload: WindowState) => listener(payload);
     ipcRenderer.on(IPC_CHANNELS.WINDOW_STATE_CHANGE, handler);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_STATE_CHANGE, handler);
+  },
+  setWindowAppearance: (options: WindowAppearanceOptions): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.WINDOW_SET_APPEARANCE, options),
+  getConfig: (): Promise<ConfigSnapshotPayload> => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_GET),
+  saveConfig: (config: YotConfig): Promise<ConfigSnapshotPayload> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONFIG_SAVE, config),
+  openConfigFile: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_OPEN_FILE),
+  onConfigChange: (listener: (snapshot: ConfigSnapshotPayload) => void): (() => void) => {
+    const handler = (_ipcEvent: IpcRendererEvent, payload: ConfigSnapshotPayload) =>
+      listener(payload);
+    ipcRenderer.on(IPC_CHANNELS.CONFIG_CHANGE, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.CONFIG_CHANGE, handler);
   },
 };
 

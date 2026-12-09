@@ -4,6 +4,34 @@ import { delimiter, join } from 'node:path';
 import type { ShellProfile } from '../../../shared/ipc';
 import type { PlatformPaths } from '../types';
 
+export function resolveWindowsConfigDir(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string {
+  if (env.YOT_CONFIG_DIR && env.YOT_CONFIG_DIR.trim().length > 0) {
+    return env.YOT_CONFIG_DIR.trim();
+  }
+  const appData =
+    env.APPDATA && env.APPDATA.trim().length > 0
+      ? env.APPDATA.trim()
+      : join(home, 'AppData', 'Roaming');
+  return join(appData, 'Yot');
+}
+
+export function resolveWindowsConfigFile(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+  fileExists: (p: string) => boolean = existsSync,
+): string {
+  const dir = resolveWindowsConfigDir(env, home);
+  const jsoncPath = join(dir, 'config.jsonc');
+  const jsonPath = join(dir, 'config.json');
+  if (!fileExists(jsoncPath) && fileExists(jsonPath)) {
+    return jsonPath;
+  }
+  return jsoncPath;
+}
+
 function findInPath(executableName: string): string | null {
   const pathEnv = process.env.PATH ?? '';
   for (const dir of pathEnv.split(delimiter)) {
@@ -98,6 +126,8 @@ export function discoverWindowsShells(
 
 export const windowsPaths: PlatformPaths = {
   getDefaultCwd: () => homedir(),
+  getConfigDir: () => resolveWindowsConfigDir(),
+  getConfigFilePath: () => resolveWindowsConfigFile(),
   getAvailableShells: () => discoverWindowsShells(),
   getDefaultShell: () => discoverWindowsShells()[0],
 };

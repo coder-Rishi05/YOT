@@ -1,0 +1,43 @@
+{
+  "id": "retro-amber",
+  "name": "Retro Amber",
+  "ui": {
+    "bg": "#120c04",
+    "surface": "#1c1306",
+    "surfaceAlt": "#2a1d0a",
+    "border": "#4a3312",
+    "text": "#ffd580",
+    "textMuted": "#b88a44",
+    "accent": "#ffb000"
+  },
+  "terminal": {
+    "foreground": "#ffca64",
+    "background": "#120c04",
+    "cursor": "#ffb000",
+    "cursorAccent": "#120c04",
+    "selectionBackground": "rgba(255, 176, 0, 0.25)",
+    "black": "#1f1508",
+    "red": "#ff6b4a",
+    "green": "#a3e635",
+    "yellow": "#ffb000",
+    "blue": "#60a5fa",
+    "magenta": "#f472b6",
+    "cyan": "#34d399",
+    "white": "#ffca64",
+    "brightBlack": "#735425",
+    "brightRed": "#ff957d",
+    "brightGreen": "#bef264",
+    "brightYellow": "#ffd166",
+    "brightBlue": "#93c5fd",
+    "brightMagenta": "#f9a8d4",
+    "brightCyan": "#6ee7b7",
+    "brightWhite": "#fff0cc"
+  },
+  "opacity": 0.96,
+  "blur": true,
+  "fontFamily": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, monospace",
+  "fontSize": 14,
+  "lineHeight": 1.22,
+  "cursorStyle": "block",
+  "cursorBlink": true
+}

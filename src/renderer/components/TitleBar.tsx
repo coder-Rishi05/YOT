@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, Palette, Plus, Search, Settings, X } from 'lucide-react';
 import type { ShellProfile, WindowState } from '@shared/ipc';
 import type { TabItem } from '../store/tabs-store';
 
@@ -17,6 +17,9 @@ export interface TitleBarProps {
   onCancelRename: () => void;
   onReorderTabs: (fromId: string, toId: string) => void;
   onToggleSearch: () => void;
+  onToggleThemeEditor: () => void;
+  themeEditorOpen: boolean;
+  onOpenSettings: () => void;
 }
 
 export function TitleBar({
@@ -33,6 +36,9 @@ export function TitleBar({
   onCancelRename,
   onReorderTabs,
   onToggleSearch,
+  onToggleThemeEditor,
+  themeEditorOpen,
+  onOpenSettings,
 }: TitleBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
@@ -290,6 +296,17 @@ export function TitleBar({
       <div className="titlebar-right" data-no-drag="true">
         <button
           type="button"
+          className={`topbar-btn ${themeEditorOpen ? 'is-active' : ''}`}
+          data-testid="btn-themes"
+          title="Theme Studio"
+          aria-label="Theme Studio"
+          onClick={onToggleThemeEditor}
+        >
+          <Palette size={13} strokeWidth={2.2} />
+          <span>Themes</span>
+        </button>
+        <button
+          type="button"
           className="topbar-btn"
           title="Find in terminal (Ctrl+F)"
           aria-label="Find in terminal"
@@ -297,6 +314,16 @@ export function TitleBar({
         >
           <Search size={13} strokeWidth={2.2} />
           <span>Find</span>
+        </button>
+        <button
+          type="button"
+          className="topbar-btn"
+          data-testid="btn-settings"
+          title="Settings (Ctrl+,)"
+          aria-label="Settings"
+          onClick={onOpenSettings}
+        >
+          <Settings size={13} strokeWidth={2.2} />
         </button>
       </div>
     </header>

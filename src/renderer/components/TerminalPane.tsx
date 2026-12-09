@@ -7,11 +7,16 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import '@xterm/xterm/css/xterm.css';
 import type { ShellProfile } from '@shared/ipc';
+import type { ThemeDefinition } from '@shared/themes';
+import { toXtermTheme } from '../store/theme-store';
 import { matchTabShortcut } from '../utils/tab-shortcuts';
 
 export interface TerminalPaneProps {
   tabId: string;
   shellId?: string;
+  theme: ThemeDefinition;
+  scrollback: number;
+  copyOnSelect: boolean;
   isActive: boolean;
   searchOpen: boolean;
   restartNonce: number;
@@ -25,6 +30,9 @@ export interface TerminalPaneProps {
 export function TerminalPane({
   tabId,
   shellId,
+  theme,
+  scrollback,
+  copyOnSelect,
   isActive,
   searchOpen,
   restartNonce,
@@ -41,6 +49,13 @@ export function TerminalPane({
   const webglAddonRef = useRef<WebglAddon | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isActiveRef = useRef(isActive);
+  const initialThemeRef = useRef(theme);
+  const copyOnSelectRef = useRef(copyOnSelect);
+  const initialScrollbackRef = useRef(scrollback);
+
+  useEffect(() => {
+    copyOnSelectRef.current = copyOnSelect;
+  }, [copyOnSelect]);
 
   const callbacksRef = useRef({
     onSearchOpenChange,
@@ -98,36 +113,18 @@ export function TerminalPane({
 
     let disposed = false;
 
+    const startTheme = initialThemeRef.current;
+
     const terminal = new Terminal({
       allowProposedApi: true,
-      cursorBlink: true,
-      cursorStyle: 'block',
-      fontSize: 14,
-      lineHeight: 1.2,
-      fontFamily: '"JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace',
-      scrollback: 10000,
-      theme: {
-        background: '#0b0e14',
-        foreground: '#e6edf3',
-        cursor: '#58a6ff',
-        selectionBackground: 'rgba(88, 166, 255, 0.3)',
-        black: '#1b1f27',
-        red: '#ff7b72',
-        green: '#3fb950',
-        yellow: '#d29922',
-        blue: '#58a6ff',
-        magenta: '#bc8cff',
-        cyan: '#39c5cf',
-        white: '#b1bac4',
-        brightBlack: '#6e7681',
-        brightRed: '#ffa198',
-        brightGreen: '#56d364',
-        brightYellow: '#e3b341',
-        brightBlue: '#79c0ff',
-        brightMagenta: '#d2a8ff',
-        brightCyan: '#56d4dd',
-        brightWhite: '#f0f6fc',
-      },
+      allowTransparency: startTheme.opacity < 1,
+      cursorBlink: startTheme.cursorBlink,
+      cursorStyle: startTheme.cursorStyle,
+      fontSize: startTheme.fontSize,
+      lineHeight: startTheme.lineHeight,
+      fontFamily: startTheme.fontFamily,
+      scrollback: initialScrollbackRef.current,
+      theme: toXtermTheme(startTheme),
     });
 
     const fitAddon = new FitAddon();
@@ -188,6 +185,15 @@ export function TerminalPane({
       }
 
       return true;
+    });
+
+    const selectionDisposable = terminal.onSelectionChange(() => {
+      if (copyOnSelectRef.current && terminal.hasSelection()) {
+        const text = terminal.getSelection();
+        if (text) {
+          void navigator.clipboard.writeText(text);
+        }
+      }
     });
 
     const dataDisposable = terminal.onData((data) => {
@@ -265,6 +271,7 @@ export function TerminalPane({
       resizeObserver.disconnect();
       offPtyData();
       offPtyExit();
+      selectionDisposable.dispose();
       dataDisposable.dispose();
       resizeDisposable.dispose();
       titleDisposable.dispose();
@@ -314,6 +321,27 @@ export function TerminalPane({
 
     return () => cancelAnimationFrame(raf);
   }, [isActive, restartNonce]);
+
+  // Dynamically apply theme, font, scrollback, and cursor updates without restarting the PTY.
+  useEffect(() => {
+    initialThemeRef.current = theme;
+    const terminal = terminalRef.current;
+    if (!terminal) return;
+
+    terminal.options.allowTransparency = theme.opacity < 1;
+    terminal.options.theme = toXtermTheme(theme);
+    terminal.options.fontFamily = theme.fontFamily;
+    terminal.options.fontSize = theme.fontSize;
+    terminal.options.lineHeight = theme.lineHeight;
+    terminal.options.cursorStyle = theme.cursorStyle;
+    terminal.options.cursorBlink = theme.cursorBlink;
+    terminal.options.scrollback = scrollback;
+
+    webglAddonRef.current?.clearTextureAtlas();
+    if (isActiveRef.current) {
+      fitAddonRef.current?.fit();
+    }
+  }, [theme, scrollback]);
 
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();

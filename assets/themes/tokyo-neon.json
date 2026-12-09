@@ -1,0 +1,43 @@
+{
+  "id": "tokyo-neon",
+  "name": "Tokyo Neon",
+  "ui": {
+    "bg": "#0f1021",
+    "surface": "#16182e",
+    "surfaceAlt": "#202342",
+    "border": "#303561",
+    "text": "#e2e8ff",
+    "textMuted": "#8892c7",
+    "accent": "#ff4ecd"
+  },
+  "terminal": {
+    "foreground": "#c8d3f5",
+    "background": "#0f1021",
+    "cursor": "#00f5d4",
+    "cursorAccent": "#0f1021",
+    "selectionBackground": "rgba(255, 78, 205, 0.26)",
+    "black": "#1b1d36",
+    "red": "#ff5577",
+    "green": "#41f29b",
+    "yellow": "#ffd166",
+    "blue": "#61afef",
+    "magenta": "#ff4ecd",
+    "cyan": "#00f5d4",
+    "white": "#c8d3f5",
+    "brightBlack": "#545c8a",
+    "brightRed": "#ff7a95",
+    "brightGreen": "#73f7b6",
+    "brightYellow": "#ffe08a",
+    "brightBlue": "#82c4ff",
+    "brightMagenta": "#ff80db",
+    "brightCyan": "#5cfce6",
+    "brightWhite": "#ffffff"
+  },
+  "opacity": 0.94,
+  "blur": true,
+  "fontFamily": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, monospace",
+  "fontSize": 14,
+  "lineHeight": 1.22,
+  "cursorStyle": "bar",
+  "cursorBlink": true
+}

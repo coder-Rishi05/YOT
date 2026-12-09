@@ -1,0 +1,43 @@
+{
+  "id": "sakura-pixel",
+  "name": "Sakura Pixel",
+  "ui": {
+    "bg": "#18101c",
+    "surface": "#221728",
+    "surfaceAlt": "#2e1f36",
+    "border": "#4a3257",
+    "text": "#fce7f3",
+    "textMuted": "#c49bb8",
+    "accent": "#ff7eb6"
+  },
+  "terminal": {
+    "foreground": "#f8dce9",
+    "background": "#18101c",
+    "cursor": "#ff7eb6",
+    "cursorAccent": "#18101c",
+    "selectionBackground": "rgba(255, 126, 182, 0.28)",
+    "black": "#261a2c",
+    "red": "#ff6b8b",
+    "green": "#8ce99a",
+    "yellow": "#ffd8a8",
+    "blue": "#91a7ff",
+    "magenta": "#ff7eb6",
+    "cyan": "#66d9e8",
+    "white": "#f3d9e6",
+    "brightBlack": "#745682",
+    "brightRed": "#ff94ac",
+    "brightGreen": "#b2f2bb",
+    "brightYellow": "#ffe8cc",
+    "brightBlue": "#bac8ff",
+    "brightMagenta": "#ffa6cd",
+    "brightCyan": "#99e9f2",
+    "brightWhite": "#fff5fa"
+  },
+  "opacity": 0.95,
+  "blur": true,
+  "fontFamily": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, monospace",
+  "fontSize": 14,
+  "lineHeight": 1.24,
+  "cursorStyle": "block",
+  "cursorBlink": true
+}

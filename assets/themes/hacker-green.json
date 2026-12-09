@@ -1,0 +1,43 @@
+{
+  "id": "hacker-green",
+  "name": "Hacker Green",
+  "ui": {
+    "bg": "#060b07",
+    "surface": "#0b140d",
+    "surfaceAlt": "#122116",
+    "border": "#1d3b25",
+    "text": "#c9ffd5",
+    "textMuted": "#6fb880",
+    "accent": "#33ff66"
+  },
+  "terminal": {
+    "foreground": "#b8ffcb",
+    "background": "#060b07",
+    "cursor": "#33ff66",
+    "cursorAccent": "#060b07",
+    "selectionBackground": "rgba(51, 255, 102, 0.25)",
+    "black": "#0a120c",
+    "red": "#ff5c5c",
+    "green": "#33ff66",
+    "yellow": "#d7ff5f",
+    "blue": "#38bdf8",
+    "magenta": "#c084fc",
+    "cyan": "#2dd4bf",
+    "white": "#b8ffcb",
+    "brightBlack": "#3b6e49",
+    "brightRed": "#ff8585",
+    "brightGreen": "#6eff94",
+    "brightYellow": "#e9ff99",
+    "brightBlue": "#7dd3fc",
+    "brightMagenta": "#d8b4fe",
+    "brightCyan": "#5eead4",
+    "brightWhite": "#ebfff0"
+  },
+  "opacity": 0.96,
+  "blur": true,
+  "fontFamily": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, monospace",
+  "fontSize": 14,
+  "lineHeight": 1.22,
+  "cursorStyle": "block",
+  "cursorBlink": true
+}

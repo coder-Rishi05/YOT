@@ -1,3 +1,5 @@
+import type { YotConfig } from './config-schema';
+
 /**
  * Shared IPC contract exposed from preload to renderer via `window.yot`.
  * Keep this file runtime-agnostic (no Node or DOM imports).
@@ -49,6 +51,17 @@ export interface WindowState {
   sessionType: SessionType;
 }
 
+export interface WindowAppearanceOptions {
+  opacity: number;
+  blur: boolean;
+}
+
+export interface ConfigSnapshotPayload {
+  config: YotConfig;
+  configPath: string;
+  error: string | null;
+}
+
 export interface YotApi {
   getAppInfo: () => Promise<AppInfo>;
   listShells: () => Promise<ShellProfile[]>;
@@ -63,6 +76,11 @@ export interface YotApi {
   windowClose: () => Promise<void>;
   getWindowState: () => Promise<WindowState>;
   onWindowStateChange: (listener: (state: WindowState) => void) => () => void;
+  setWindowAppearance: (options: WindowAppearanceOptions) => Promise<void>;
+  getConfig: () => Promise<ConfigSnapshotPayload>;
+  saveConfig: (config: YotConfig) => Promise<ConfigSnapshotPayload>;
+  openConfigFile: () => Promise<void>;
+  onConfigChange: (listener: (snapshot: ConfigSnapshotPayload) => void) => () => void;
 }
 
 export const IPC_CHANNELS = {
@@ -79,4 +97,9 @@ export const IPC_CHANNELS = {
   WINDOW_CLOSE: 'window:close',
   WINDOW_GET_STATE: 'window:get-state',
   WINDOW_STATE_CHANGE: 'window:state-change',
+  WINDOW_SET_APPEARANCE: 'window:set-appearance',
+  CONFIG_GET: 'config:get',
+  CONFIG_SAVE: 'config:save',
+  CONFIG_OPEN_FILE: 'config:open-file',
+  CONFIG_CHANGE: 'config:change',
 } as const;

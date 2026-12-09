@@ -1,0 +1,43 @@
+{
+  "id": "gameboy-pocket",
+  "name": "GameBoy Pocket",
+  "ui": {
+    "bg": "#0f1b0d",
+    "surface": "#162613",
+    "surfaceAlt": "#1f341b",
+    "border": "#38592f",
+    "text": "#c4e386",
+    "textMuted": "#7ca355",
+    "accent": "#9bbc0f"
+  },
+  "terminal": {
+    "foreground": "#c4e386",
+    "background": "#0f1b0d",
+    "cursor": "#9bbc0f",
+    "cursorAccent": "#0f1b0d",
+    "selectionBackground": "rgba(155, 188, 15, 0.28)",
+    "black": "#172714",
+    "red": "#e07a5f",
+    "green": "#9bbc0f",
+    "yellow": "#d9ed92",
+    "blue": "#74c69d",
+    "magenta": "#b5e48c",
+    "cyan": "#99d98c",
+    "white": "#c4e386",
+    "brightBlack": "#4d7341",
+    "brightRed": "#f29c85",
+    "brightGreen": "#b8db2b",
+    "brightYellow": "#e9f5b3",
+    "brightBlue": "#95d5b2",
+    "brightMagenta": "#d8f3dc",
+    "brightCyan": "#b7e4c7",
+    "brightWhite": "#e7f7c2"
+  },
+  "opacity": 0.98,
+  "blur": false,
+  "fontFamily": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, monospace",
+  "fontSize": 14,
+  "lineHeight": 1.24,
+  "cursorStyle": "block",
+  "cursorBlink": true
+}

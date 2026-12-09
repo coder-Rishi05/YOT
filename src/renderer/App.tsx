@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 import type { WindowState } from '@shared/ipc';
+import { SettingsModal } from './components/SettingsModal';
 import { TerminalPane } from './components/TerminalPane';
+import { ThemeEditorDrawer } from './components/ThemeEditorDrawer';
 import { TitleBar } from './components/TitleBar';
+import { useConfigStore } from './store/config-store';
 import { useTabsStore } from './store/tabs-store';
+import { applyThemeCssVars, resolveThemeFromConfig, useThemeStore } from './store/theme-store';
 import { matchTabShortcut } from './utils/tab-shortcuts';
 
 const INITIAL_WINDOW_STATE: WindowState = {
@@ -34,16 +39,51 @@ export function App() {
   const restartTab = useTabsStore((s) => s.restartTab);
   const setTabSearchOpen = useTabsStore((s) => s.setTabSearchOpen);
 
+  const config = useConfigStore((s) => s.config);
+  const configError = useConfigStore((s) => s.error);
+  const settingsOpen = useConfigStore((s) => s.settingsOpen);
+  const applySnapshot = useConfigStore((s) => s.applySnapshot);
+  const setSettingsOpen = useConfigStore((s) => s.setSettingsOpen);
+  const toggleSettings = useConfigStore((s) => s.toggleSettings);
+  const dismissError = useConfigStore((s) => s.dismissError);
+
+  const editorOpen = useThemeStore((s) => s.editorOpen);
+  const setEditorOpen = useThemeStore((s) => s.setEditorOpen);
+  const toggleEditor = useThemeStore((s) => s.toggleEditor);
+
+  const resolvedTheme = useMemo(() => resolveThemeFromConfig(config), [config]);
+
   const [windowState, setWindowState] = useState<WindowState>(INITIAL_WINDOW_STATE);
+
+  useEffect(() => {
+    applyThemeCssVars(document.documentElement, resolvedTheme);
+    void window.yot.setWindowAppearance({
+      opacity: resolvedTheme.opacity,
+      blur: resolvedTheme.blur,
+    });
+  }, [resolvedTheme]);
 
   useEffect(() => {
     let active = true;
 
-    void window.yot.listShells().then((available) => {
-      if (!active) return;
-      setShells(available);
-      if (useTabsStore.getState().tabs.length === 0) {
-        createTab(available[0]?.id);
+    void Promise.all([window.yot.getConfig(), window.yot.listShells()]).then(
+      ([snapshot, available]) => {
+        if (!active) return;
+        applySnapshot(snapshot);
+        setShells(available);
+        if (useTabsStore.getState().tabs.length === 0) {
+          const preferred =
+            snapshot.config.general.defaultShell !== 'auto'
+              ? snapshot.config.general.defaultShell
+              : available[0]?.id;
+          createTab(preferred);
+        }
+      },
+    );
+
+    const offConfig = window.yot.onConfigChange((snapshot) => {
+      if (active) {
+        applySnapshot(snapshot);
       }
     });
 
@@ -61,9 +101,10 @@ export function App() {
 
     return () => {
       active = false;
+      offConfig();
       offWindowState();
     };
-  }, [setShells, createTab]);
+  }, [applySnapshot, setShells, createTab]);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -77,6 +118,12 @@ export function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && useConfigStore.getState().settingsOpen) {
+        event.preventDefault();
+        setSettingsOpen(false);
+        return;
+      }
+
       const action = matchTabShortcut(event);
       if (!action) return;
 
@@ -105,6 +152,9 @@ export function App() {
             startRename(currentActive);
           }
           break;
+        case 'open-settings':
+          toggleSettings();
+          break;
         case 'jump-tab':
           jumpToTabIndex(action.index);
           break;
@@ -113,7 +163,15 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
-  }, [createTab, handleCloseTab, cycleTab, startRename, jumpToTabIndex]);
+  }, [
+    createTab,
+    handleCloseTab,
+    cycleTab,
+    startRename,
+    toggleSettings,
+    setSettingsOpen,
+    jumpToTabIndex,
+  ]);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
 
@@ -127,6 +185,7 @@ export function App() {
     <div
       className={shellClasses}
       data-testid="app-shell"
+      data-theme-id={resolvedTheme.id}
       data-maximized={windowState.isMaximized ? 'true' : 'false'}
       data-session-type={windowState.sessionType}
     >
@@ -148,6 +207,9 @@ export function App() {
             setTabSearchOpen(activeTab.id, !activeTab.searchOpen);
           }
         }}
+        onToggleThemeEditor={toggleEditor}
+        themeEditorOpen={editorOpen}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <main className="terminal-host">
@@ -156,6 +218,9 @@ export function App() {
             key={tab.id}
             tabId={tab.id}
             shellId={tab.shellId}
+            theme={resolvedTheme}
+            scrollback={config.general.scrollback}
+            copyOnSelect={config.general.copyOnSelect}
             isActive={tab.id === activeTabId}
             searchOpen={tab.searchOpen}
             restartNonce={tab.restartNonce}
@@ -166,7 +231,45 @@ export function App() {
             onRestart={restartTab}
           />
         ))}
+
+        <ThemeEditorDrawer
+          open={editorOpen}
+          resolvedTheme={resolvedTheme}
+          onClose={() => setEditorOpen(false)}
+        />
+
+        {configError && (
+          <div className="config-error-toast" data-testid="config-error-toast" role="alert">
+            <AlertTriangle size={16} className="toast-icon" />
+            <div className="toast-copy">
+              <strong>Config reload error (keeping last valid settings)</strong>
+              <span>{configError}</span>
+            </div>
+            <button
+              type="button"
+              className="toast-action-btn"
+              onClick={() => void window.yot.openConfigFile()}
+            >
+              Fix File
+            </button>
+            <button
+              type="button"
+              className="drawer-icon-btn"
+              aria-label="Dismiss config error"
+              onClick={dismissError}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
       </main>
+
+      <SettingsModal
+        open={settingsOpen}
+        shells={shells}
+        onClose={() => setSettingsOpen(false)}
+        onOpenThemeStudio={() => setEditorOpen(true)}
+      />
     </div>
   );
 }
