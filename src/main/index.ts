@@ -5,6 +5,7 @@ import {
   IPC_CHANNELS,
   type AppInfo,
   type ConfigSnapshotPayload,
+  type LaunchShortcutRequest,
   type PtySpawnOptions,
   type WindowAppearanceOptions,
   type WindowState,
@@ -12,6 +13,7 @@ import {
 import { ConfigService } from './config/config-service';
 import { getPlatformPaths, getPlatformWindow } from './platform';
 import { PtyManager } from './pty/pty-manager';
+import { ShortcutRunner } from './shortcuts/shortcut-runner';
 import { loadWindowBounds, saveWindowBounds, type WindowBoundsState } from './window/bounds';
 
 const WINDOW_CONSTRAINTS = {
@@ -24,6 +26,7 @@ const WINDOW_CONSTRAINTS = {
 let mainWindow: BrowserWindow | null = null;
 let ptyManager: PtyManager | null = null;
 let configService: ConfigService | null = null;
+let shortcutRunner: ShortcutRunner | null = null;
 
 const platformWindow = getPlatformWindow();
 platformWindow.configureAppFlags();
@@ -190,6 +193,7 @@ function registerIpcHandlers(): void {
     onData: (event) => sendToRenderer(IPC_CHANNELS.PTY_DATA, event),
     onExit: (event) => sendToRenderer(IPC_CHANNELS.PTY_EXIT, event),
   });
+  shortcutRunner = new ShortcutRunner(ptyManager);
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, (): AppInfo => {
     return {
@@ -275,6 +279,18 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.CONFIG_OPEN_FILE, async () => {
     if (!configService) return;
     await shell.openPath(configService.getConfigPath());
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SHORTCUT_LAUNCH, async (_event, request: LaunchShortcutRequest) => {
+    if (!shortcutRunner) {
+      return { ok: false, error: 'ShortcutRunner is not initialized' };
+    }
+    return shortcutRunner.launch(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SHORTCUT_LIST_APPS, async () => {
+    if (!shortcutRunner) return [];
+    return shortcutRunner.listInstalledApps();
   });
 }
 

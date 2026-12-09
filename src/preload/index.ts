@@ -4,6 +4,9 @@ import {
   IPC_CHANNELS,
   type AppInfo,
   type ConfigSnapshotPayload,
+  type InstalledAppEntry,
+  type LaunchShortcutRequest,
+  type LaunchShortcutResult,
   type PtyDataEvent,
   type PtyExitEvent,
   type PtySpawnOptions,
@@ -58,6 +61,10 @@ const api: YotApi = {
     ipcRenderer.on(IPC_CHANNELS.CONFIG_CHANGE, handler);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.CONFIG_CHANGE, handler);
   },
+  launchShortcut: (request: LaunchShortcutRequest): Promise<LaunchShortcutResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SHORTCUT_LAUNCH, request),
+  listInstalledApps: (): Promise<InstalledAppEntry[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SHORTCUT_LIST_APPS),
 };
 
 contextBridge.exposeInMainWorld('yot', api);

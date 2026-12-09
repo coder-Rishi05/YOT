@@ -1,5 +1,12 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron';
-import type { SessionType, ShellProfile, WindowAppearanceOptions } from '../../shared/ipc';
+import type {
+  InstalledAppEntry,
+  LaunchShortcutResult,
+  SessionType,
+  ShellProfile,
+  WindowAppearanceOptions,
+} from '../../shared/ipc';
+import type { ShortcutConfig } from '../../shared/config-schema';
 import type { WindowBoundsState } from '../window/bounds';
 
 export interface PlatformPaths {
@@ -15,4 +22,9 @@ export interface PlatformWindowAdapter {
   getSessionType: () => SessionType;
   getBrowserWindowOptions: (bounds: WindowBoundsState) => BrowserWindowConstructorOptions;
   applyAppearance: (win: BrowserWindow, options: WindowAppearanceOptions) => void;
+}
+
+export interface PlatformLauncher {
+  launch: (shortcut: ShortcutConfig) => Promise<LaunchShortcutResult>;
+  listInstalledApps: () => Promise<InstalledAppEntry[]>;
 }

@@ -1,30 +1,98 @@
-import { useState } from 'react';
-import { ExternalLink, Palette, Settings as SettingsIcon, X } from 'lucide-react';
-import type { ShellProfile } from '@shared/ipc';
-import type { CursorStyle } from '@shared/themes';
-import { BUILTIN_THEMES } from '@shared/themes';
-import { useConfigStore } from '../store/config-store';
+import { useEffect, useState } from 'react';
+import {
+  ExternalLink,
+  Palette,
+  Play,
+  Plus,
+  Settings as SettingsIcon,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { ShortcutConfig } from '@shared/config-schema';
+import type { InstalledAppEntry, ShellProfile } from '@shared/ipc';
+import { BUILTIN_THEMES, type CursorStyle } from '@shared/themes';
+import { useConfigStore, type SettingsTab } from '../store/config-store';
 import { getAllThemes } from '../store/theme-store';
+import { formatKeyEventCombo } from '../utils/shortcuts';
 
 export interface SettingsModalProps {
   open: boolean;
   shells: ShellProfile[];
   onClose: () => void;
   onOpenThemeStudio: () => void;
+  onRunShortcut: (shortcut: ShortcutConfig) => void;
 }
 
-type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'search' | 'companion';
-
-export function SettingsModal({ open, shells, onClose, onOpenThemeStudio }: SettingsModalProps) {
+export function SettingsModal({
+  open,
+  shells,
+  onClose,
+  onOpenThemeStudio,
+  onRunShortcut,
+}: SettingsModalProps) {
   const config = useConfigStore((s) => s.config);
   const configPath = useConfigStore((s) => s.configPath);
+  const activeSection = useConfigStore((s) => s.settingsTab);
+  const setActiveSection = useConfigStore((s) => s.setSettingsTab);
   const updateConfig = useConfigStore((s) => s.updateConfig);
 
-  const [activeSection, setActiveSection] = useState<SettingsTab>('general');
+  const [label, setLabel] = useState('');
+  const [kind, setKind] = useState<ShortcutConfig['kind']>('app');
+  const [target, setTarget] = useState('');
+  const [keybinding, setKeybinding] = useState('');
+  const [alias, setAlias] = useState('');
+  const [recordingKey, setRecordingKey] = useState(false);
+  const [installedApps, setInstalledApps] = useState<InstalledAppEntry[]>([]);
+
+  useEffect(() => {
+    if (!open || activeSection !== 'shortcuts' || installedApps.length > 0) return;
+    void window.yot.listInstalledApps().then((apps) => {
+      setInstalledApps(apps);
+    });
+  }, [open, activeSection, installedApps.length]);
 
   if (!open) return null;
 
   const allThemes = getAllThemes(config.appearance.customThemes);
+
+  const handleAddShortcut = (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleanLabel = label.trim();
+    const cleanTarget = target.trim();
+    if (!cleanLabel || !cleanTarget) return;
+
+    const idBase = cleanLabel
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const id = `${idBase || 'shortcut'}-${Date.now().toString(36)}`;
+
+    const newShortcut: ShortcutConfig = {
+      id,
+      label: cleanLabel,
+      kind,
+      target: cleanTarget,
+      ...(keybinding.trim() ? { keybinding: keybinding.trim() } : {}),
+      ...(alias.trim() ? { alias: alias.trim() } : {}),
+    };
+
+    void updateConfig((prev) => ({
+      ...prev,
+      shortcuts: [...prev.shortcuts, newShortcut],
+    }));
+
+    setLabel('');
+    setTarget('');
+    setKeybinding('');
+    setAlias('');
+  };
+
+  const handleDeleteShortcut = (id: string) => {
+    void updateConfig((prev) => ({
+      ...prev,
+      shortcuts: prev.shortcuts.filter((s) => s.id !== id),
+    }));
+  };
 
   return (
     <div
@@ -80,7 +148,7 @@ export function SettingsModal({ open, shells, onClose, onOpenThemeStudio }: Sett
                 ['search', 'Instant Search'],
                 ['companion', 'Anime Companion'],
               ] as Array<[SettingsTab, string]>
-            ).map(([id, label]) => (
+            ).map(([id, tabLabel]) => (
               <button
                 key={id}
                 type="button"
@@ -88,7 +156,7 @@ export function SettingsModal({ open, shells, onClose, onOpenThemeStudio }: Sett
                 className={activeSection === id ? 'is-active' : ''}
                 onClick={() => setActiveSection(id)}
               >
-                {label}
+                {tabLabel}
               </button>
             ))}
           </nav>
@@ -349,21 +417,175 @@ export function SettingsModal({ open, shells, onClose, onOpenThemeStudio }: Sett
 
             {activeSection === 'shortcuts' && (
               <div className="settings-section-content">
-                <h3>Custom Shortcuts</h3>
+                <h3>Shortcut &amp; App Launcher Manager</h3>
                 <p className="settings-note">
-                  Configured shortcuts live in <code>config.jsonc</code>. OS app/URL/folder
-                  launching is wired in Phase 6.
+                  Trigger shortcuts via keybinding, terminal alias (e.g. <code>@proj</code> +
+                  Enter), or the <code>Ctrl+K</code> launcher palette.
                 </p>
+
+                <form className="shortcut-form" onSubmit={handleAddShortcut}>
+                  <div className="shortcut-form-grid">
+                    <label>
+                      <span>Label</span>
+                      <input
+                        type="text"
+                        placeholder="Open Projects"
+                        data-testid="shortcut-input-label"
+                        value={label}
+                        onChange={(e) => setLabel(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>Type</span>
+                      <select
+                        aria-label="Shortcut Type"
+                        data-testid="shortcut-input-kind"
+                        value={kind}
+                        onChange={(e) => setKind(e.target.value as ShortcutConfig['kind'])}
+                      >
+                        <option value="app">App</option>
+                        <option value="folder">Folder</option>
+                        <option value="url">URL</option>
+                        <option value="command">Terminal Command</option>
+                      </select>
+                    </label>
+                    <label className="shortcut-span-2">
+                      <span>Target (path, URL, app, or command)</span>
+                      <input
+                        type="text"
+                        placeholder={
+                          kind === 'url'
+                            ? 'https://github.com'
+                            : kind === 'folder'
+                              ? '~/projects'
+                              : kind === 'command'
+                                ? 'git status'
+                                : 'code'
+                        }
+                        data-testid="shortcut-input-target"
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value)}
+                      />
+                    </label>
+
+                    {installedApps.length > 0 && (
+                      <label className="shortcut-span-2">
+                        <span>Or pick an installed OS app</span>
+                        <select
+                          aria-label="Pick installed app"
+                          defaultValue=""
+                          onChange={(e) => {
+                            const appEntry = installedApps.find((a) => a.id === e.target.value);
+                            if (appEntry) {
+                              setKind('app');
+                              setLabel(appEntry.name);
+                              setTarget(appEntry.executable);
+                            }
+                          }}
+                        >
+                          <option value="">Select installed app...</option>
+                          {installedApps.slice(0, 80).map((appEntry) => (
+                            <option key={appEntry.id} value={appEntry.id}>
+                              {appEntry.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+
+                    <label>
+                      <span>Keybinding (click &amp; press keys)</span>
+                      <div className="key-recorder-row">
+                        <input
+                          type="text"
+                          readOnly
+                          data-testid="shortcut-input-keybinding"
+                          placeholder={recordingKey ? 'Press key combo...' : 'Ctrl+Alt+P'}
+                          value={keybinding}
+                          onFocus={() => setRecordingKey(true)}
+                          onBlur={() => setRecordingKey(false)}
+                          onKeyDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (e.key === 'Backspace' || e.key === 'Escape') {
+                              setKeybinding('');
+                              return;
+                            }
+                            const combo = formatKeyEventCombo(e);
+                            if (combo) {
+                              setKeybinding(combo);
+                            }
+                          }}
+                        />
+                        {keybinding && (
+                          <button
+                            type="button"
+                            className="drawer-icon-btn"
+                            title="Clear keybinding"
+                            onClick={() => setKeybinding('')}
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </label>
+
+                    <label>
+                      <span>Terminal Alias (optional)</span>
+                      <input
+                        type="text"
+                        placeholder="@proj"
+                        data-testid="shortcut-input-alias"
+                        value={alias}
+                        onChange={(e) => setAlias(e.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="shortcut-add-btn"
+                    data-testid="btn-add-shortcut"
+                    disabled={!label.trim() || !target.trim()}
+                  >
+                    <Plus size={13} />
+                    <span>Add Shortcut</span>
+                  </button>
+                </form>
+
                 {config.shortcuts.length === 0 ? (
                   <p className="settings-empty">No custom shortcuts configured yet.</p>
                 ) : (
-                  <ul className="settings-list">
+                  <ul className="settings-list" data-testid="settings-shortcuts-list">
                     {config.shortcuts.map((s) => (
-                      <li key={s.id}>
-                        <strong>{s.label}</strong>
-                        <span>
-                          {s.kind}: {s.target} {s.keybinding ? `(${s.keybinding})` : ''}
-                        </span>
+                      <li key={s.id} data-testid={`shortcut-row-${s.id}`}>
+                        <div className="shortcut-row-meta">
+                          <strong>{s.label}</strong>
+                          <span>
+                            {s.kind}: <code>{s.target}</code>
+                            {s.keybinding ? ` · ${s.keybinding}` : ''}
+                            {s.alias ? ` · alias: ${s.alias}` : ''}
+                          </span>
+                        </div>
+                        <div className="shortcut-row-actions">
+                          <button
+                            type="button"
+                            className="drawer-icon-btn"
+                            title={`Run ${s.label}`}
+                            onClick={() => onRunShortcut(s)}
+                          >
+                            <Play size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="drawer-icon-btn"
+                            data-testid={`btn-delete-shortcut-${s.id}`}
+                            title={`Delete ${s.label}`}
+                            onClick={() => handleDeleteShortcut(s.id)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>

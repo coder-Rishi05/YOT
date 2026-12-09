@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Palette, Plus, Search, Settings, X } from 'lucide-react';
+import { ChevronDown, Palette, Plus, Search, Settings, X, Zap } from 'lucide-react';
 import type { ShellProfile, WindowState } from '@shared/ipc';
 import type { TabItem } from '../store/tabs-store';
 
@@ -20,6 +20,7 @@ export interface TitleBarProps {
   onToggleThemeEditor: () => void;
   themeEditorOpen: boolean;
   onOpenSettings: () => void;
+  onOpenShortcuts: () => void;
 }
 
 export function TitleBar({
@@ -39,6 +40,7 @@ export function TitleBar({
   onToggleThemeEditor,
   themeEditorOpen,
   onOpenSettings,
+  onOpenShortcuts,
 }: TitleBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
@@ -294,6 +296,17 @@ export function TitleBar({
       </div>
 
       <div className="titlebar-right" data-no-drag="true">
+        <button
+          type="button"
+          className="topbar-btn"
+          data-testid="btn-shortcuts"
+          title="Shortcuts & App Launcher (Ctrl+K)"
+          aria-label="Shortcuts"
+          onClick={onOpenShortcuts}
+        >
+          <Zap size={13} strokeWidth={2.2} />
+          <span>Launch</span>
+        </button>
         <button
           type="button"
           className={`topbar-btn ${themeEditorOpen ? 'is-active' : ''}`}

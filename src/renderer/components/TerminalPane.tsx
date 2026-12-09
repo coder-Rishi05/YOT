@@ -6,9 +6,11 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import '@xterm/xterm/css/xterm.css';
+import type { ShortcutConfig } from '@shared/config-schema';
 import type { ShellProfile } from '@shared/ipc';
 import type { ThemeDefinition } from '@shared/themes';
 import { toXtermTheme } from '../store/theme-store';
+import { matchAliasShortcut, matchUserShortcut } from '../utils/shortcuts';
 import { matchTabShortcut } from '../utils/tab-shortcuts';
 
 export interface TerminalPaneProps {
@@ -17,6 +19,7 @@ export interface TerminalPaneProps {
   theme: ThemeDefinition;
   scrollback: number;
   copyOnSelect: boolean;
+  shortcuts: ShortcutConfig[];
   isActive: boolean;
   searchOpen: boolean;
   restartNonce: number;
@@ -25,6 +28,7 @@ export interface TerminalPaneProps {
   onShellExit: (tabId: string, exitCode: number) => void;
   onTitleChange: (tabId: string, title: string) => void;
   onRestart: (tabId: string) => void;
+  onLaunchShortcut: (shortcut: ShortcutConfig) => void;
 }
 
 export function TerminalPane({
@@ -33,6 +37,7 @@ export function TerminalPane({
   theme,
   scrollback,
   copyOnSelect,
+  shortcuts,
   isActive,
   searchOpen,
   restartNonce,
@@ -41,6 +46,7 @@ export function TerminalPane({
   onShellExit,
   onTitleChange,
   onRestart,
+  onLaunchShortcut,
 }: TerminalPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -52,16 +58,23 @@ export function TerminalPane({
   const initialThemeRef = useRef(theme);
   const copyOnSelectRef = useRef(copyOnSelect);
   const initialScrollbackRef = useRef(scrollback);
+  const shortcutsRef = useRef(shortcuts);
+  const lineBufferRef = useRef('');
 
   useEffect(() => {
     copyOnSelectRef.current = copyOnSelect;
   }, [copyOnSelect]);
+
+  useEffect(() => {
+    shortcutsRef.current = shortcuts;
+  }, [shortcuts]);
 
   const callbacksRef = useRef({
     onSearchOpenChange,
     onShellReady,
     onShellExit,
     onTitleChange,
+    onLaunchShortcut,
   });
 
   useEffect(() => {
@@ -74,8 +87,9 @@ export function TerminalPane({
       onShellReady,
       onShellExit,
       onTitleChange,
+      onLaunchShortcut,
     };
-  }, [onSearchOpenChange, onShellReady, onShellExit, onTitleChange]);
+  }, [onSearchOpenChange, onShellReady, onShellExit, onTitleChange, onLaunchShortcut]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -85,10 +99,6 @@ export function TerminalPane({
     rows: 24,
   });
   const [exitState, setExitState] = useState<{ exitCode: number } | null>(null);
-
-  const openSearchBar = useCallback(() => {
-    callbacksRef.current.onSearchOpenChange(tabId, true);
-  }, [tabId]);
 
   const closeSearchBar = useCallback(() => {
     callbacksRef.current.onSearchOpenChange(tabId, false);
@@ -154,8 +164,8 @@ export function TerminalPane({
     terminal.attachCustomKeyEventHandler((event) => {
       if (event.type !== 'keydown') return true;
 
-      // Let global multi-tab shortcuts pass up to window handler.
-      if (matchTabShortcut(event)) {
+      // Let global multi-tab and user-defined shortcuts pass up to window handler.
+      if (matchTabShortcut(event) || matchUserShortcut(event, shortcutsRef.current)) {
         return false;
       }
 
@@ -179,11 +189,6 @@ export function TerminalPane({
         return false;
       }
 
-      if (isCtrl && !event.shiftKey && key === 'f') {
-        openSearchBar();
-        return false;
-      }
-
       return true;
     });
 
@@ -197,6 +202,28 @@ export function TerminalPane({
     });
 
     const dataDisposable = terminal.onData((data) => {
+      if (data === '\r') {
+        const matchedAlias = matchAliasShortcut(lineBufferRef.current, shortcutsRef.current);
+        const typedLen = lineBufferRef.current.length;
+        lineBufferRef.current = '';
+        if (matchedAlias) {
+          // Erase the typed alias from the shell prompt cleanly without executing it as a command.
+          if (typedLen > 0) {
+            window.yot.writePty(tabId, '\b \b'.repeat(typedLen));
+          }
+          callbacksRef.current.onLaunchShortcut(matchedAlias);
+          return;
+        }
+      } else if (data === '\x7f' || data === '\b') {
+        lineBufferRef.current = lineBufferRef.current.slice(0, -1);
+      } else if (data === '\x03' || data === '\x15' || data.startsWith('\x1b')) {
+        lineBufferRef.current = '';
+      } else if (data.length === 1 && data >= ' ') {
+        lineBufferRef.current += data;
+      } else if (data.length > 1 && !data.startsWith('\x1b')) {
+        lineBufferRef.current += data;
+      }
+
       window.yot.writePty(tabId, data);
     });
 
@@ -283,7 +310,7 @@ export function TerminalPane({
       searchAddonRef.current = null;
       void window.yot.killPty(tabId);
     };
-  }, [tabId, shellId, restartNonce, openSearchBar]);
+  }, [tabId, shellId, restartNonce]);
 
   // Attach WebGL only for the active tab to prevent Chromium WebGL context exhaustion across 15+ tabs.
   useEffect(() => {

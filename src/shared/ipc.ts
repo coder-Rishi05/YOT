@@ -1,4 +1,4 @@
-import type { YotConfig } from './config-schema';
+import type { ShortcutConfig, YotConfig } from './config-schema';
 
 /**
  * Shared IPC contract exposed from preload to renderer via `window.yot`.
@@ -62,6 +62,26 @@ export interface ConfigSnapshotPayload {
   error: string | null;
 }
 
+export interface InstalledAppEntry {
+  id: string;
+  name: string;
+  executable: string;
+  args: string[];
+  description?: string;
+  terminal?: boolean;
+}
+
+export interface LaunchShortcutRequest {
+  shortcut: ShortcutConfig;
+  activeTabId?: string;
+}
+
+export interface LaunchShortcutResult {
+  ok: boolean;
+  error?: string;
+  ranInTerminal?: boolean;
+}
+
 export interface YotApi {
   getAppInfo: () => Promise<AppInfo>;
   listShells: () => Promise<ShellProfile[]>;
@@ -81,6 +101,8 @@ export interface YotApi {
   saveConfig: (config: YotConfig) => Promise<ConfigSnapshotPayload>;
   openConfigFile: () => Promise<void>;
   onConfigChange: (listener: (snapshot: ConfigSnapshotPayload) => void) => () => void;
+  launchShortcut: (request: LaunchShortcutRequest) => Promise<LaunchShortcutResult>;
+  listInstalledApps: () => Promise<InstalledAppEntry[]>;
 }
 
 export const IPC_CHANNELS = {
@@ -102,4 +124,6 @@ export const IPC_CHANNELS = {
   CONFIG_SAVE: 'config:save',
   CONFIG_OPEN_FILE: 'config:open-file',
   CONFIG_CHANGE: 'config:change',
+  SHORTCUT_LAUNCH: 'shortcut:launch',
+  SHORTCUT_LIST_APPS: 'shortcut:list-apps',
 } as const;

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import type { ShortcutConfig } from '@shared/config-schema';
 import type { WindowState } from '@shared/ipc';
 import { SettingsModal } from './components/SettingsModal';
+import { ShortcutPalette } from './components/ShortcutPalette';
 import { TerminalPane } from './components/TerminalPane';
 import { ThemeEditorDrawer } from './components/ThemeEditorDrawer';
 import { TitleBar } from './components/TitleBar';
 import { useConfigStore } from './store/config-store';
 import { useTabsStore } from './store/tabs-store';
 import { applyThemeCssVars, resolveThemeFromConfig, useThemeStore } from './store/theme-store';
+import { matchUserShortcut } from './utils/shortcuts';
 import { matchTabShortcut } from './utils/tab-shortcuts';
 
 const INITIAL_WINDOW_STATE: WindowState = {
@@ -54,6 +57,8 @@ export function App() {
   const resolvedTheme = useMemo(() => resolveThemeFromConfig(config), [config]);
 
   const [windowState, setWindowState] = useState<WindowState>(INITIAL_WINDOW_STATE);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
 
   useEffect(() => {
     applyThemeCssVars(document.documentElement, resolvedTheme);
@@ -116,11 +121,32 @@ export function App() {
     [closeTab],
   );
 
+  const handleLaunchShortcut = useCallback(async (shortcut: ShortcutConfig) => {
+    setLaunchError(null);
+    const currentActive = useTabsStore.getState().activeTabId ?? undefined;
+    const result = await window.yot.launchShortcut({
+      shortcut,
+      activeTabId: currentActive,
+    });
+    if (!result.ok && result.error) {
+      setLaunchError(`${shortcut.label}: ${result.error}`);
+    }
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && useConfigStore.getState().settingsOpen) {
         event.preventDefault();
         setSettingsOpen(false);
+        return;
+      }
+
+      const currentShortcuts = useConfigStore.getState().config.shortcuts;
+      const matchedUser = matchUserShortcut(event, currentShortcuts);
+      if (matchedUser) {
+        event.preventDefault();
+        event.stopPropagation();
+        void handleLaunchShortcut(matchedUser);
         return;
       }
 
@@ -155,6 +181,14 @@ export function App() {
         case 'open-settings':
           toggleSettings();
           break;
+        case 'open-palette':
+          setPaletteOpen((open) => !open);
+          break;
+        case 'find-in-terminal':
+          if (currentActive) {
+            setTabSearchOpen(currentActive, true);
+          }
+          break;
         case 'jump-tab':
           jumpToTabIndex(action.index);
           break;
@@ -166,12 +200,23 @@ export function App() {
   }, [
     createTab,
     handleCloseTab,
+    handleLaunchShortcut,
     cycleTab,
     startRename,
     toggleSettings,
     setSettingsOpen,
+    setTabSearchOpen,
     jumpToTabIndex,
   ]);
+
+  const focusActiveTerminal = useCallback(() => {
+    requestAnimationFrame(() => {
+      const activeTextarea = document.querySelector<HTMLTextAreaElement>(
+        '.terminal-pane.is-active .xterm-helper-textarea',
+      );
+      activeTextarea?.focus();
+    });
+  }, []);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
 
@@ -210,6 +255,7 @@ export function App() {
         onToggleThemeEditor={toggleEditor}
         themeEditorOpen={editorOpen}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenShortcuts={() => setPaletteOpen((open) => !open)}
       />
 
       <main className="terminal-host">
@@ -221,6 +267,7 @@ export function App() {
             theme={resolvedTheme}
             scrollback={config.general.scrollback}
             copyOnSelect={config.general.copyOnSelect}
+            shortcuts={config.shortcuts}
             isActive={tab.id === activeTabId}
             searchOpen={tab.searchOpen}
             restartNonce={tab.restartNonce}
@@ -229,34 +276,51 @@ export function App() {
             onShellExit={markTabExited}
             onTitleChange={setAutoTitle}
             onRestart={restartTab}
+            onLaunchShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
           />
         ))}
 
         <ThemeEditorDrawer
           open={editorOpen}
           resolvedTheme={resolvedTheme}
-          onClose={() => setEditorOpen(false)}
+          onClose={() => {
+            setEditorOpen(false);
+            focusActiveTerminal();
+          }}
         />
 
-        {configError && (
-          <div className="config-error-toast" data-testid="config-error-toast" role="alert">
+        {(configError || launchError) && (
+          <div
+            className="config-error-toast"
+            data-testid={configError ? 'config-error-toast' : 'launch-error-toast'}
+            role="alert"
+          >
             <AlertTriangle size={16} className="toast-icon" />
             <div className="toast-copy">
-              <strong>Config reload error (keeping last valid settings)</strong>
-              <span>{configError}</span>
+              <strong>
+                {configError
+                  ? 'Config reload error (keeping last valid settings)'
+                  : 'Shortcut launch failed'}
+              </strong>
+              <span>{configError ?? launchError}</span>
             </div>
-            <button
-              type="button"
-              className="toast-action-btn"
-              onClick={() => void window.yot.openConfigFile()}
-            >
-              Fix File
-            </button>
+            {configError && (
+              <button
+                type="button"
+                className="toast-action-btn"
+                onClick={() => void window.yot.openConfigFile()}
+              >
+                Fix File
+              </button>
+            )}
             <button
               type="button"
               className="drawer-icon-btn"
-              aria-label="Dismiss config error"
-              onClick={dismissError}
+              aria-label="Dismiss error"
+              onClick={() => {
+                if (configError) dismissError();
+                if (launchError) setLaunchError(null);
+              }}
             >
               <X size={13} />
             </button>
@@ -264,11 +328,26 @@ export function App() {
         )}
       </main>
 
+      <ShortcutPalette
+        open={paletteOpen}
+        shortcuts={config.shortcuts}
+        onClose={() => {
+          setPaletteOpen(false);
+          focusActiveTerminal();
+        }}
+        onLaunchShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
+        onOpenManager={() => setSettingsOpen(true, 'shortcuts')}
+      />
+
       <SettingsModal
         open={settingsOpen}
         shells={shells}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          focusActiveTerminal();
+        }}
         onOpenThemeStudio={() => setEditorOpen(true)}
+        onRunShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
       />
     </div>
   );

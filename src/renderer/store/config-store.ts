@@ -2,16 +2,20 @@ import { create } from 'zustand';
 import { DEFAULT_CONFIG, type YotConfig } from '@shared/config-schema';
 import type { ConfigSnapshotPayload } from '@shared/ipc';
 
+export type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'search' | 'companion';
+
 export interface ConfigStoreState {
   config: YotConfig;
   configPath: string;
   error: string | null;
   loaded: boolean;
   settingsOpen: boolean;
+  settingsTab: SettingsTab;
 
   applySnapshot: (snapshot: ConfigSnapshotPayload) => void;
   updateConfig: (updater: (prev: YotConfig) => YotConfig) => Promise<void>;
-  setSettingsOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean, tab?: SettingsTab) => void;
+  setSettingsTab: (tab: SettingsTab) => void;
   toggleSettings: () => void;
   dismissError: () => void;
 }
@@ -26,6 +30,7 @@ export function createConfigStore(
     error: null,
     loaded: false,
     settingsOpen: false,
+    settingsTab: 'general',
 
     applySnapshot: (snapshot) => {
       set({
@@ -53,8 +58,15 @@ export function createConfigStore(
       }
     },
 
-    setSettingsOpen: (open) => {
-      set({ settingsOpen: open });
+    setSettingsOpen: (open, tab) => {
+      set((state) => ({
+        settingsOpen: open,
+        settingsTab: tab ?? state.settingsTab,
+      }));
+    },
+
+    setSettingsTab: (tab) => {
+      set({ settingsTab: tab });
     },
 
     toggleSettings: () => {
