@@ -25,6 +25,12 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Install Linux Electron & build deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0 libdrm2 libgbm1 libasound2t64 xvfb build-essential python3
+
       - name: Install dependencies
         run: npm ci
 
@@ -42,3 +48,19 @@ jobs:
 
       - name: Build application
         run: npm run build
+
+      - name: Verify native PTY addon in Electron
+        if: runner.os == 'Windows'
+        run: npm run verify:native
+
+      - name: Verify native PTY addon in Electron (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run verify:native
+
+      - name: Run Electron E2E tests (Windows)
+        if: runner.os == 'Windows'
+        run: npm run test:e2e
+
+      - name: Run Electron E2E tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e

@@ -1,5 +1,6 @@
 /**
  * Shared IPC contract exposed from preload to renderer via `window.yot`.
+ * Keep this file runtime-agnostic (no Node or DOM imports).
  */
 export interface AppInfo {
   name: string;
@@ -7,10 +8,75 @@ export interface AppInfo {
   platform: string;
 }
 
+export interface ShellProfile {
+  id: string;
+  label: string;
+  executable: string;
+  args: string[];
+}
+
+export interface PtySpawnOptions {
+  tabId: string;
+  shellId?: string;
+  cwd?: string;
+  cols: number;
+  rows: number;
+}
+
+export interface PtySpawnResult {
+  tabId: string;
+  pid: number;
+  shell: ShellProfile;
+}
+
+export interface PtyDataEvent {
+  tabId: string;
+  data: string;
+}
+
+export interface PtyExitEvent {
+  tabId: string;
+  exitCode: number;
+  signal?: number;
+}
+
+export type SessionType = 'windows' | 'x11' | 'wayland' | 'unknown';
+
+export interface WindowState {
+  isMaximized: boolean;
+  isFocused: boolean;
+  platform: string;
+  sessionType: SessionType;
+}
+
 export interface YotApi {
   getAppInfo: () => Promise<AppInfo>;
+  listShells: () => Promise<ShellProfile[]>;
+  spawnPty: (options: PtySpawnOptions) => Promise<PtySpawnResult>;
+  writePty: (tabId: string, data: string) => void;
+  resizePty: (tabId: string, cols: number, rows: number) => void;
+  killPty: (tabId: string) => Promise<void>;
+  onPtyData: (listener: (event: PtyDataEvent) => void) => () => void;
+  onPtyExit: (listener: (event: PtyExitEvent) => void) => () => void;
+  windowMinimize: () => Promise<void>;
+  windowToggleMaximize: () => Promise<void>;
+  windowClose: () => Promise<void>;
+  getWindowState: () => Promise<WindowState>;
+  onWindowStateChange: (listener: (state: WindowState) => void) => () => void;
 }
 
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
+  PTY_LIST_SHELLS: 'pty:list-shells',
+  PTY_SPAWN: 'pty:spawn',
+  PTY_WRITE: 'pty:write',
+  PTY_RESIZE: 'pty:resize',
+  PTY_KILL: 'pty:kill',
+  PTY_DATA: 'pty:data',
+  PTY_EXIT: 'pty:exit',
+  WINDOW_MINIMIZE: 'window:minimize',
+  WINDOW_TOGGLE_MAXIMIZE: 'window:toggle-maximize',
+  WINDOW_CLOSE: 'window:close',
+  WINDOW_GET_STATE: 'window:get-state',
+  WINDOW_STATE_CHANGE: 'window:state-change',
 } as const;

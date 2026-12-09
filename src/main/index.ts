@@ -1,19 +1,67 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
-import { IPC_CHANNELS, type AppInfo } from '../shared/ipc';
+import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
+import { IPC_CHANNELS, type AppInfo, type PtySpawnOptions, type WindowState } from '../shared/ipc';
+import { getPlatformWindow } from './platform';
+import { PtyManager } from './pty/pty-manager';
+import { loadWindowBounds, saveWindowBounds, type WindowBoundsState } from './window/bounds';
+
+const WINDOW_CONSTRAINTS = {
+  minWidth: 640,
+  minHeight: 420,
+  defaultWidth: 1120,
+  defaultHeight: 740,
+};
+
+let mainWindow: BrowserWindow | null = null;
+let ptyManager: PtyManager | null = null;
+
+const platformWindow = getPlatformWindow();
+platformWindow.configureAppFlags();
+
+function getBoundsFilePath(): string {
+  return join(app.getPath('userData'), 'window-state.json');
+}
+
+function sendToRenderer<T>(channel: string, payload: T): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const { webContents } = mainWindow;
+  if (!webContents.isDestroyed()) {
+    webContents.send(channel, payload);
+  }
+}
+
+function buildWindowState(win: BrowserWindow | null): WindowState {
+  return {
+    isMaximized: win ? win.isMaximized() : false,
+    isFocused: win ? win.isFocused() : false,
+    platform: process.platform,
+    sessionType: platformWindow.getSessionType(),
+  };
+}
+
+function emitWindowState(): void {
+  sendToRenderer(IPC_CHANNELS.WINDOW_STATE_CHANGE, buildWindowState(mainWindow));
+}
 
 /**
- * Resolves and creates the main Yot application window.
+ * Resolves and creates the main frameless Yot application window.
  */
 function createMainWindow(): BrowserWindow {
-  const mainWindow = new BrowserWindow({
-    width: 1080,
-    height: 700,
-    minWidth: 640,
-    minHeight: 420,
-    show: false,
-    title: 'Yot',
-    backgroundColor: '#0b0e14',
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  const boundsFile = getBoundsFilePath();
+
+  const initialBounds = loadWindowBounds(
+    boundsFile,
+    displays.map((d) => d.workArea),
+    primary.workArea,
+    WINDOW_CONSTRAINTS,
+  );
+
+  const windowOptions = platformWindow.getBrowserWindowOptions(initialBounds);
+
+  const win = new BrowserWindow({
+    ...windowOptions,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -22,29 +70,150 @@ function createMainWindow(): BrowserWindow {
     },
   });
 
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
+  if (initialBounds.isMaximized) {
+    win.maximize();
+  }
+
+  let lastNormalBounds = {
+    x: initialBounds.x,
+    y: initialBounds.y,
+    width: initialBounds.width,
+    height: initialBounds.height,
+  };
+
+  let saveTimer: NodeJS.Timeout | null = null;
+  const scheduleBoundsSave = () => {
+    if (win.isDestroyed()) return;
+    if (!win.isMaximized() && !win.isMinimized()) {
+      lastNormalBounds = win.getNormalBounds();
+    }
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      if (win.isDestroyed()) return;
+      const state: WindowBoundsState = {
+        ...lastNormalBounds,
+        isMaximized: win.isMaximized(),
+      };
+      saveWindowBounds(boundsFile, state);
+    }, 250);
+  };
+
+  const flushBoundsSave = () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    if (win.isDestroyed()) return;
+    if (!win.isMaximized() && !win.isMinimized()) {
+      lastNormalBounds = win.getNormalBounds();
+    }
+    saveWindowBounds(boundsFile, {
+      ...lastNormalBounds,
+      isMaximized: win.isMaximized(),
+    });
+  };
+
+  win.on('move', scheduleBoundsSave);
+  win.on('resize', scheduleBoundsSave);
+  win.on('maximize', () => {
+    scheduleBoundsSave();
+    emitWindowState();
+  });
+  win.on('unmaximize', () => {
+    scheduleBoundsSave();
+    emitWindowState();
+  });
+  win.on('focus', emitWindowState);
+  win.on('blur', emitWindowState);
+  win.on('close', flushBoundsSave);
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://') || url.startsWith('http://')) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  win.once('ready-to-show', () => {
+    win.show();
+    emitWindowState();
     if (process.argv.includes('--smoke-exit')) {
       app.quit();
     }
   });
 
+  win.on('closed', () => {
+    ptyManager?.disposeAll();
+    mainWindow = null;
+  });
+
   if (process.env['ELECTRON_RENDERER_URL']) {
-    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+    void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+    void win.loadFile(join(__dirname, '../renderer/index.html'));
   }
 
-  return mainWindow;
+  mainWindow = win;
+  return win;
 }
 
 function registerIpcHandlers(): void {
+  ptyManager = new PtyManager({
+    onData: (event) => sendToRenderer(IPC_CHANNELS.PTY_DATA, event),
+    onExit: (event) => sendToRenderer(IPC_CHANNELS.PTY_EXIT, event),
+  });
+
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, (): AppInfo => {
     return {
       name: app.getName(),
       version: app.getVersion(),
       platform: process.platform,
     };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PTY_LIST_SHELLS, () => {
+    return ptyManager?.listShells() ?? [];
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PTY_SPAWN, (_event, options: PtySpawnOptions) => {
+    if (!ptyManager) {
+      throw new Error('PtyManager is not initialized');
+    }
+    return ptyManager.spawn(options);
+  });
+
+  ipcMain.on(IPC_CHANNELS.PTY_WRITE, (_event, tabId: string, data: string) => {
+    ptyManager?.write(tabId, data);
+  });
+
+  ipcMain.on(IPC_CHANNELS.PTY_RESIZE, (_event, tabId: string, cols: number, rows: number) => {
+    ptyManager?.resize(tabId, cols, rows);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PTY_KILL, (_event, tabId: string) => {
+    ptyManager?.kill(tabId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_MINIMIZE, () => {
+    mainWindow?.minimize();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_TOGGLE_MAXIMIZE, () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    } else {
+      mainWindow.maximize();
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_CLOSE, () => {
+    mainWindow?.close();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_GET_STATE, (): WindowState => {
+    return buildWindowState(mainWindow);
   });
 }
 
@@ -53,6 +222,11 @@ void app.whenReady().then(() => {
   createMainWindow();
 });
 
+app.on('before-quit', () => {
+  ptyManager?.disposeAll();
+});
+
 app.on('window-all-closed', () => {
+  ptyManager?.disposeAll();
   app.quit();
 });
