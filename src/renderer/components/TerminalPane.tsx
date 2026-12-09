@@ -7,26 +7,60 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import '@xterm/xterm/css/xterm.css';
 import type { ShellProfile } from '@shared/ipc';
+import { matchTabShortcut } from '../utils/tab-shortcuts';
 
 export interface TerminalPaneProps {
   tabId: string;
   shellId?: string;
+  isActive: boolean;
   searchOpen: boolean;
-  onSearchOpenChange: (open: boolean) => void;
-  onShellReady?: (shell: ShellProfile) => void;
+  restartNonce: number;
+  onSearchOpenChange: (tabId: string, open: boolean) => void;
+  onShellReady: (tabId: string, shell: ShellProfile) => void;
+  onShellExit: (tabId: string, exitCode: number) => void;
+  onTitleChange: (tabId: string, title: string) => void;
+  onRestart: (tabId: string) => void;
 }
 
 export function TerminalPane({
   tabId,
   shellId,
+  isActive,
   searchOpen,
+  restartNonce,
   onSearchOpenChange,
   onShellReady,
+  onShellExit,
+  onTitleChange,
+  onRestart,
 }: TerminalPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
+  const fitAddonRef = useRef<FitAddon | null>(null);
   const searchAddonRef = useRef<SearchAddon | null>(null);
+  const webglAddonRef = useRef<WebglAddon | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const isActiveRef = useRef(isActive);
+
+  const callbacksRef = useRef({
+    onSearchOpenChange,
+    onShellReady,
+    onShellExit,
+    onTitleChange,
+  });
+
+  useEffect(() => {
+    isActiveRef.current = isActive;
+  }, [isActive]);
+
+  useEffect(() => {
+    callbacksRef.current = {
+      onSearchOpenChange,
+      onShellReady,
+      onShellExit,
+      onTitleChange,
+    };
+  }, [onSearchOpenChange, onShellReady, onShellExit, onTitleChange]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -36,28 +70,28 @@ export function TerminalPane({
     rows: 24,
   });
   const [exitState, setExitState] = useState<{ exitCode: number } | null>(null);
-  const [restartNonce, setRestartNonce] = useState(0);
 
   const openSearchBar = useCallback(() => {
-    onSearchOpenChange(true);
-  }, [onSearchOpenChange]);
+    callbacksRef.current.onSearchOpenChange(tabId, true);
+  }, [tabId]);
 
   const closeSearchBar = useCallback(() => {
-    onSearchOpenChange(false);
+    callbacksRef.current.onSearchOpenChange(tabId, false);
     setMatchFound(null);
     searchAddonRef.current?.clearDecorations();
     terminalRef.current?.focus();
-  }, [onSearchOpenChange]);
+  }, [tabId]);
 
   useEffect(() => {
-    if (!searchOpen) return;
+    if (!searchOpen || !isActive) return;
     const raf = requestAnimationFrame(() => {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
     });
     return () => cancelAnimationFrame(raf);
-  }, [searchOpen]);
+  }, [searchOpen, isActive]);
 
+  // Spawn PTY and initialize terminal instance once per tab lifecycle.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -110,29 +144,23 @@ export function TerminalPane({
     terminal.unicode.activeVersion = '11';
 
     terminal.open(container);
-
-    let webglAddon: WebglAddon | null = null;
-    try {
-      webglAddon = new WebglAddon();
-      webglAddon.onContextLoss(() => {
-        webglAddon?.dispose();
-        webglAddon = null;
-      });
-      terminal.loadAddon(webglAddon);
-    } catch {
-      // Fallback gracefully to xterm's default renderer when WebGL is unavailable.
-      webglAddon = null;
-    }
-
     fitAddon.fit();
-    setDimensions({ cols: terminal.cols, rows: terminal.rows });
-    terminal.focus();
 
     terminalRef.current = terminal;
+    fitAddonRef.current = fitAddon;
     searchAddonRef.current = searchAddon;
+
+    if (isActiveRef.current) {
+      terminal.focus();
+    }
 
     terminal.attachCustomKeyEventHandler((event) => {
       if (event.type !== 'keydown') return true;
+
+      // Let global multi-tab shortcuts pass up to window handler.
+      if (matchTabShortcut(event)) {
+        return false;
+      }
 
       const isCtrl = event.ctrlKey && !event.altKey && !event.metaKey;
       const key = event.key.toLowerCase();
@@ -171,6 +199,12 @@ export function TerminalPane({
       window.yot.resizePty(tabId, cols, rows);
     });
 
+    const titleDisposable = terminal.onTitleChange((nextTitle) => {
+      if (!disposed) {
+        callbacksRef.current.onTitleChange(tabId, nextTitle);
+      }
+    });
+
     const offPtyData = window.yot.onPtyData((event) => {
       if (event.tabId === tabId && !disposed) {
         terminal.write(event.data);
@@ -180,19 +214,28 @@ export function TerminalPane({
     const offPtyExit = window.yot.onPtyExit((event) => {
       if (event.tabId === tabId && !disposed) {
         setExitState({ exitCode: event.exitCode });
+        callbacksRef.current.onShellExit(tabId, event.exitCode);
       }
     });
 
     let rafId = 0;
     const resizeObserver = new ResizeObserver(() => {
+      if (!isActiveRef.current) return;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        if (!disposed) {
+        if (!disposed && isActiveRef.current) {
           fitAddon.fit();
         }
       });
     });
     resizeObserver.observe(container);
+
+    const initialFitRaf = requestAnimationFrame(() => {
+      if (!disposed) {
+        fitAddon.fit();
+        setDimensions({ cols: terminal.cols, rows: terminal.rows });
+      }
+    });
 
     void window.yot
       .spawnPty({
@@ -206,7 +249,7 @@ export function TerminalPane({
           void window.yot.killPty(tabId);
           return;
         }
-        onShellReady?.(result.shell);
+        callbacksRef.current.onShellReady(tabId, result.shell);
       })
       .catch((error: unknown) => {
         if (!disposed) {
@@ -217,19 +260,60 @@ export function TerminalPane({
 
     return () => {
       disposed = true;
+      cancelAnimationFrame(initialFitRaf);
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       offPtyData();
       offPtyExit();
       dataDisposable.dispose();
       resizeDisposable.dispose();
-      webglAddon?.dispose();
+      titleDisposable.dispose();
+      webglAddonRef.current?.dispose();
+      webglAddonRef.current = null;
       terminal.dispose();
       terminalRef.current = null;
+      fitAddonRef.current = null;
       searchAddonRef.current = null;
       void window.yot.killPty(tabId);
     };
-  }, [tabId, shellId, restartNonce, openSearchBar, onShellReady]);
+  }, [tabId, shellId, restartNonce, openSearchBar]);
+
+  // Attach WebGL only for the active tab to prevent Chromium WebGL context exhaustion across 15+ tabs.
+  useEffect(() => {
+    const terminal = terminalRef.current;
+    if (!terminal) return;
+
+    if (!isActive) {
+      if (webglAddonRef.current) {
+        webglAddonRef.current.dispose();
+        webglAddonRef.current = null;
+      }
+      return;
+    }
+
+    if (!webglAddonRef.current) {
+      try {
+        const addon = new WebglAddon();
+        addon.onContextLoss(() => {
+          addon.dispose();
+          if (webglAddonRef.current === addon) {
+            webglAddonRef.current = null;
+          }
+        });
+        terminal.loadAddon(addon);
+        webglAddonRef.current = addon;
+      } catch {
+        webglAddonRef.current = null;
+      }
+    }
+
+    const raf = requestAnimationFrame(() => {
+      fitAddonRef.current?.fit();
+      terminal.focus();
+    });
+
+    return () => cancelAnimationFrame(raf);
+  }, [isActive, restartNonce]);
 
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -263,12 +347,14 @@ export function TerminalPane({
 
   return (
     <div
-      className="terminal-pane"
-      data-testid="terminal-pane"
+      className={`terminal-pane ${isActive ? 'is-active' : 'is-inactive'}`}
+      data-testid={`terminal-pane-${tabId}`}
+      data-active={isActive ? 'true' : 'false'}
       data-cols={dimensions.cols}
       data-rows={dimensions.rows}
+      aria-hidden={!isActive}
     >
-      {searchOpen && (
+      {searchOpen && isActive && (
         <div className="terminal-search-bar" data-testid="terminal-search-bar">
           <input
             ref={searchInputRef}
@@ -332,7 +418,7 @@ export function TerminalPane({
             type="button"
             onClick={() => {
               setExitState(null);
-              setRestartNonce((n) => n + 1);
+              onRestart(tabId);
             }}
           >
             Restart Shell

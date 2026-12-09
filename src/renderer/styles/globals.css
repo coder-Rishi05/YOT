@@ -48,12 +48,12 @@ body,
 
 .titlebar {
   position: relative;
-  height: 38px;
+  height: 40px;
   flex-shrink: 0;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 0 12px;
   background: #121722;
   border-bottom: 1px solid #222a38;
@@ -79,14 +79,198 @@ body,
   -webkit-app-region: no-drag;
 }
 
-.titlebar-center {
+.titlebar-tabs-area {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
   min-width: 0;
+  height: 100%;
+  gap: 4px;
+}
+
+.tab-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 90px;
+  max-width: 190px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #161c29;
+  border: 1px solid transparent;
+  color: #8b949e;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.tab-item:hover {
+  background: #1c2434;
+  color: #c9d1d9;
+}
+
+.tab-item.is-active {
+  background: #0b0e14;
+  border-color: #2f3b52;
+  color: #e6edf3;
+}
+
+.tab-item.is-drag-over {
+  border-color: #58a6ff;
+}
+
+.tab-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tab-status-dot.status-starting {
+  background: #d29922;
+}
+
+.tab-status-dot.status-running {
+  background: #3fb950;
+}
+
+.tab-status-dot.status-exited {
+  background: #ff7b72;
+}
+
+.tab-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   overflow: hidden;
-  pointer-events: none;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.tab-rename-input {
+  width: 110px;
+  background: #161b26;
+  color: #e6edf3;
+  border: 1px solid #58a6ff;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+  outline: none;
+}
+
+.tab-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tab-close-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.new-tab-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.new-tab-btn,
+.shell-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  background: #1a2130;
+  color: #c9d1d9;
+  border: 1px solid #2d3748;
+  cursor: pointer;
+}
+
+.new-tab-btn {
+  width: 26px;
+  border-radius: 6px 0 0 6px;
+}
+
+.new-tab-btn:only-child {
+  border-radius: 6px;
+}
+
+.shell-menu-btn {
+  width: 20px;
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+}
+
+.new-tab-btn:hover,
+.shell-menu-btn:hover {
+  border-color: #58a6ff;
+  color: #ffffff;
+}
+
+.shell-dropdown {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  z-index: 40;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #161b26;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+.shell-dropdown button {
+  text-align: left;
+  background: transparent;
+  color: #e6edf3;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.shell-dropdown button:hover {
+  background: #232c3d;
+}
+
+.titlebar-drag-spacer {
+  flex: 1;
+  min-width: 24px;
+  height: 100%;
+  -webkit-app-region: drag;
 }
 
 .traffic-lights {
@@ -149,25 +333,6 @@ body,
   filter: brightness(0.85);
 }
 
-.brand-badge {
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #3fb950;
-}
-
-.shell-label {
-  color: #8b949e;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.shell-picker {
-  display: flex;
-  align-items: center;
-}
-
-.shell-picker select,
 .topbar-btn {
   display: inline-flex;
   align-items: center;
@@ -181,8 +346,7 @@ body,
   cursor: pointer;
 }
 
-.topbar-btn:hover,
-.shell-picker select:hover {
+.topbar-btn:hover {
   border-color: #58a6ff;
 }
 
@@ -194,11 +358,24 @@ body,
 }
 
 .terminal-pane {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  position: relative;
   padding: 8px;
   background: #0b0e14;
+}
+
+.terminal-pane.is-active {
+  visibility: visible;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+.terminal-pane.is-inactive {
+  visibility: hidden;
+  z-index: 0;
+  pointer-events: none;
 }
 
 .terminal-viewport {

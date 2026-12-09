@@ -19,21 +19,23 @@ test('spawns a real shell, echoes marker, searches scrollback, and resizes PTY',
 
   try {
     const window = await electronApp.firstWindow();
-    const pane = window.getByTestId('terminal-pane');
+    const pane = window.locator('[data-testid^="terminal-pane-"][data-active="true"]');
     await expect(pane).toBeVisible();
 
-    // Wait for shell profile label to report ready
-    await expect(window.getByTestId('active-shell-label')).not.toHaveText('Starting shell...');
+    // Wait for active tab shell status to become running
+    await expect(
+      window.locator('.tab-item.is-active .tab-status-dot.status-running'),
+    ).toBeVisible();
 
-    // Focus xterm textarea and execute echo command
-    const helperTextarea = window.locator('.xterm-helper-textarea');
+    // Focus active xterm textarea and execute echo command
+    const helperTextarea = pane.locator('.xterm-helper-textarea');
     await helperTextarea.focus();
     await window.keyboard.type('echo YOT_OK');
     await window.keyboard.press('Enter');
 
     // Verify output arrived in xterm buffer using the in-terminal SearchAddon
     await window.keyboard.press('Control+f');
-    const searchBar = window.getByTestId('terminal-search-bar');
+    const searchBar = pane.getByTestId('terminal-search-bar');
     await expect(searchBar).toBeVisible();
 
     const searchInput = searchBar.getByLabel('Find in terminal');

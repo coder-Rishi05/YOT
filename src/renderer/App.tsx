@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ShellProfile, WindowState } from '@shared/ipc';
+import type { WindowState } from '@shared/ipc';
 import { TerminalPane } from './components/TerminalPane';
 import { TitleBar } from './components/TitleBar';
+import { useTabsStore } from './store/tabs-store';
+import { matchTabShortcut } from './utils/tab-shortcuts';
 
 const INITIAL_WINDOW_STATE: WindowState = {
   isMaximized: false,
@@ -11,11 +13,27 @@ const INITIAL_WINDOW_STATE: WindowState = {
 };
 
 export function App() {
-  const [shells, setShells] = useState<ShellProfile[]>([]);
-  const [shellsReady, setShellsReady] = useState(false);
-  const [selectedShellId, setSelectedShellId] = useState<string | undefined>(undefined);
-  const [activeShell, setActiveShell] = useState<ShellProfile | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const tabs = useTabsStore((s) => s.tabs);
+  const activeTabId = useTabsStore((s) => s.activeTabId);
+  const renamingTabId = useTabsStore((s) => s.renamingTabId);
+  const shells = useTabsStore((s) => s.shells);
+
+  const setShells = useTabsStore((s) => s.setShells);
+  const createTab = useTabsStore((s) => s.createTab);
+  const closeTab = useTabsStore((s) => s.closeTab);
+  const setActiveTab = useTabsStore((s) => s.setActiveTab);
+  const cycleTab = useTabsStore((s) => s.cycleTab);
+  const jumpToTabIndex = useTabsStore((s) => s.jumpToTabIndex);
+  const startRename = useTabsStore((s) => s.startRename);
+  const commitRename = useTabsStore((s) => s.commitRename);
+  const cancelRename = useTabsStore((s) => s.cancelRename);
+  const setAutoTitle = useTabsStore((s) => s.setAutoTitle);
+  const reorderTabs = useTabsStore((s) => s.reorderTabs);
+  const markTabRunning = useTabsStore((s) => s.markTabRunning);
+  const markTabExited = useTabsStore((s) => s.markTabExited);
+  const restartTab = useTabsStore((s) => s.restartTab);
+  const setTabSearchOpen = useTabsStore((s) => s.setTabSearchOpen);
+
   const [windowState, setWindowState] = useState<WindowState>(INITIAL_WINDOW_STATE);
 
   useEffect(() => {
@@ -24,10 +42,9 @@ export function App() {
     void window.yot.listShells().then((available) => {
       if (!active) return;
       setShells(available);
-      if (available.length > 0) {
-        setSelectedShellId(available[0].id);
+      if (useTabsStore.getState().tabs.length === 0) {
+        createTab(available[0]?.id);
       }
-      setShellsReady(true);
     });
 
     void window.yot.getWindowState().then((state) => {
@@ -46,16 +63,59 @@ export function App() {
       active = false;
       offWindowState();
     };
-  }, []);
+  }, [setShells, createTab]);
 
-  const handleShellReady = useCallback((shell: ShellProfile) => {
-    setActiveShell(shell);
-  }, []);
+  const handleCloseTab = useCallback(
+    (tabId: string) => {
+      const remaining = closeTab(tabId);
+      if (remaining === 0) {
+        void window.yot.windowClose();
+      }
+    },
+    [closeTab],
+  );
 
-  const handleSelectShell = useCallback((shellId: string) => {
-    setSelectedShellId(shellId);
-    setSearchOpen(false);
-  }, []);
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const action = matchTabShortcut(event);
+      if (!action) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const currentActive = useTabsStore.getState().activeTabId;
+
+      switch (action.type) {
+        case 'new-tab':
+          createTab();
+          break;
+        case 'close-tab':
+          if (currentActive) {
+            handleCloseTab(currentActive);
+          }
+          break;
+        case 'next-tab':
+          cycleTab(1);
+          break;
+        case 'prev-tab':
+          cycleTab(-1);
+          break;
+        case 'rename-tab':
+          if (currentActive) {
+            startRename(currentActive);
+          }
+          break;
+        case 'jump-tab':
+          jumpToTabIndex(action.index);
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
+  }, [createTab, handleCloseTab, cycleTab, startRename, jumpToTabIndex]);
+
+  const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
 
   const shellClasses = [
     'app-shell',
@@ -72,24 +132,40 @@ export function App() {
     >
       <TitleBar
         windowState={windowState}
+        tabs={tabs}
+        activeTabId={activeTabId}
+        renamingTabId={renamingTabId}
         shells={shells}
-        selectedShellId={selectedShellId}
-        activeShell={activeShell}
-        onSelectShell={handleSelectShell}
-        onToggleSearch={() => setSearchOpen((open) => !open)}
+        onSelectTab={setActiveTab}
+        onNewTab={(shellId) => createTab(shellId)}
+        onCloseTab={handleCloseTab}
+        onStartRename={startRename}
+        onCommitRename={commitRename}
+        onCancelRename={cancelRename}
+        onReorderTabs={reorderTabs}
+        onToggleSearch={() => {
+          if (activeTab) {
+            setTabSearchOpen(activeTab.id, !activeTab.searchOpen);
+          }
+        }}
       />
 
       <main className="terminal-host">
-        {shellsReady && (
+        {tabs.map((tab) => (
           <TerminalPane
-            key={selectedShellId ?? 'default'}
-            tabId="main-tab"
-            shellId={selectedShellId}
-            searchOpen={searchOpen}
-            onSearchOpenChange={setSearchOpen}
-            onShellReady={handleShellReady}
+            key={tab.id}
+            tabId={tab.id}
+            shellId={tab.shellId}
+            isActive={tab.id === activeTabId}
+            searchOpen={tab.searchOpen}
+            restartNonce={tab.restartNonce}
+            onSearchOpenChange={setTabSearchOpen}
+            onShellReady={markTabRunning}
+            onShellExit={markTabExited}
+            onTitleChange={setAutoTitle}
+            onRestart={restartTab}
           />
-        )}
+        ))}
       </main>
     </div>
   );

@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import * as pty from 'node-pty';
 import type { IPty } from 'node-pty';
@@ -39,12 +40,41 @@ export function buildPtyEnv(baseEnv: NodeJS.ProcessEnv = process.env): Record<st
   return env;
 }
 
+function terminateProcessTree(pid: number): void {
+  if (!Number.isInteger(pid) || pid <= 0) return;
+
+  if (process.platform === 'win32') {
+    execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, () => {
+      // Ignore errors when the process has already exited.
+    });
+    return;
+  }
+
+  try {
+    process.kill(-pid, 'SIGTERM');
+  } catch {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      // Ignore errors when the process has already exited.
+    }
+  }
+}
+
 export class PtyManager {
   private readonly sessions = new Map<string, ManagedPty>();
   private readonly callbacks: PtyManagerCallbacks;
 
   constructor(callbacks: PtyManagerCallbacks) {
     this.callbacks = callbacks;
+  }
+
+  getActiveSessionCount(): number {
+    return this.sessions.size;
+  }
+
+  hasSession(tabId: string): boolean {
+    return this.sessions.has(tabId);
   }
 
   listShells(): ShellProfile[] {
@@ -141,11 +171,13 @@ export class PtyManager {
       managed.flushTimer = null;
     }
     managed.pendingData = '';
+    const pid = managed.ptyProcess.pid;
     try {
       managed.ptyProcess.kill();
     } catch {
       // Process already terminated.
     }
+    terminateProcessTree(pid);
   }
 
   disposeAll(): void {
