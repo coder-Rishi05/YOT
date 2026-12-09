@@ -1,0 +1,47 @@
+:root {
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  background: #0b0e14;
+  color: #e6edf3;
+}
+
+.hello-shell {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.hello-card {
+  border: 1px solid #263042;
+  background: #121722;
+  border-radius: 12px;
+  padding: 24px 32px;
+  text-align: center;
+  display: grid;
+  gap: 8px;
+}
+
+.hello-meta {
+  font-size: 0.875rem;
+  color: #8b949e;
+}
