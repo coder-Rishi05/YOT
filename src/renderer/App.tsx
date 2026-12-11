@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import type { ShortcutConfig } from '@shared/config-schema';
 import type { WindowState } from '@shared/ipc';
+import { FastSearchModal } from './components/FastSearchModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShortcutPalette } from './components/ShortcutPalette';
 import { TerminalPane } from './components/TerminalPane';
@@ -58,6 +59,8 @@ export function App() {
 
   const [windowState, setWindowState] = useState<WindowState>(INITIAL_WINDOW_STATE);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fastSearchOpen, setFastSearchOpen] = useState(false);
+  const [fastSearchInitialQuery, setFastSearchInitialQuery] = useState('');
   const [launchError, setLaunchError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -184,6 +187,10 @@ export function App() {
         case 'open-palette':
           setPaletteOpen((open) => !open);
           break;
+        case 'open-fast-search':
+          setFastSearchInitialQuery('');
+          setFastSearchOpen((open) => !open);
+          break;
         case 'find-in-terminal':
           if (currentActive) {
             setTabSearchOpen(currentActive, true);
@@ -256,6 +263,10 @@ export function App() {
         themeEditorOpen={editorOpen}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcuts={() => setPaletteOpen((open) => !open)}
+        onOpenFastSearch={() => {
+          setFastSearchInitialQuery('');
+          setFastSearchOpen((open) => !open);
+        }}
       />
 
       <main className="terminal-host">
@@ -277,6 +288,10 @@ export function App() {
             onTitleChange={setAutoTitle}
             onRestart={restartTab}
             onLaunchShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
+            onOpenFastSearch={(initial) => {
+              setFastSearchInitialQuery(initial ?? '');
+              setFastSearchOpen(true);
+            }}
           />
         ))}
 
@@ -327,6 +342,19 @@ export function App() {
           </div>
         )}
       </main>
+
+      {fastSearchOpen && (
+        <FastSearchModal
+          initialQuery={fastSearchInitialQuery}
+          defaultAction={config.search.defaultAction}
+          activeTabId={activeTabId ?? undefined}
+          onClose={() => {
+            setFastSearchOpen(false);
+            focusActiveTerminal();
+          }}
+          onOpenSearchSettings={() => setSettingsOpen(true, 'search')}
+        />
+      )}
 
       <ShortcutPalette
         open={paletteOpen}

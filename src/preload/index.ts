@@ -4,6 +4,12 @@ import {
   IPC_CHANNELS,
   type AppInfo,
   type ConfigSnapshotPayload,
+  type FileSearchActionRequest,
+  type FileSearchActionResult,
+  type FileSearchIndexStats,
+  type FileSearchQueryRequest,
+  type FileSearchQueryResponse,
+  type FileSearchStatResult,
   type InstalledAppEntry,
   type LaunchShortcutRequest,
   type LaunchShortcutResult,
@@ -65,6 +71,16 @@ const api: YotApi = {
     ipcRenderer.invoke(IPC_CHANNELS.SHORTCUT_LAUNCH, request),
   listInstalledApps: (): Promise<InstalledAppEntry[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.SHORTCUT_LIST_APPS),
+  searchFiles: (request: FileSearchQueryRequest): Promise<FileSearchQueryResponse> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_QUERY, request),
+  rebuildSearchIndex: (): Promise<FileSearchIndexStats> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_REBUILD),
+  getSearchStats: (): Promise<FileSearchIndexStats> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_STATS),
+  statSearchFile: (fullPath: string): Promise<FileSearchStatResult | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_STAT_FILE, fullPath),
+  runSearchAction: (request: FileSearchActionRequest): Promise<FileSearchActionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_ACTION, request),
 };
 
 contextBridge.exposeInMainWorld('yot', api);

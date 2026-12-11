@@ -134,6 +134,7 @@ export const YotConfigSchema = z.object({
         .array(z.string())
         .default(['**/node_modules/**', '**/.git/**', '**/target/**']),
       includeHidden: z.boolean().default(false),
+      maxIndexFiles: z.number().int().min(1000).max(1000000).default(250000),
       defaultAction: z
         .enum(['copy-path', 'cd-folder', 'insert-path', 'open-file'])
         .default('cd-folder'),

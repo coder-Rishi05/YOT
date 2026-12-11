@@ -595,12 +595,22 @@ export function SettingsModal({
 
             {activeSection === 'search' && (
               <div className="settings-section-content">
-                <h3>Instant File Search</h3>
+                <div className="settings-section-head">
+                  <h3>Instant File Search</h3>
+                  <button
+                    type="button"
+                    className="topbar-btn"
+                    data-testid="btn-settings-rebuild-index"
+                    onClick={() => void window.yot.rebuildSearchIndex()}
+                  >
+                    Rebuild Index Now
+                  </button>
+                </div>
 
                 <label className="settings-row">
                   <div>
                     <strong>Search Hotkey</strong>
-                    <p>Global shortcut to open Instant Find (Phase 7)</p>
+                    <p>Global shortcut to open Instant Find (also Ctrl+P or /find)</p>
                   </div>
                   <input
                     type="text"
@@ -611,6 +621,75 @@ export function SettingsModal({
                         search: { ...prev.search, hotkey: e.target.value || 'Ctrl+Shift+F' },
                       }))
                     }
+                  />
+                </label>
+
+                <label className="settings-row">
+                  <div>
+                    <strong>Indexed Roots (comma-separated)</strong>
+                    <p>Folders or drives indexed in background (e.g. ~, D:\Projects)</p>
+                  </div>
+                  <input
+                    type="text"
+                    aria-label="Indexed Roots"
+                    data-testid="settings-search-roots"
+                    value={config.search.roots.join(', ')}
+                    onChange={(e) => {
+                      const roots = e.target.value
+                        .split(',')
+                        .map((r) => r.trim())
+                        .filter(Boolean);
+                      void updateConfig((prev) => ({
+                        ...prev,
+                        search: { ...prev.search, roots: roots.length > 0 ? roots : ['~'] },
+                      }));
+                    }}
+                  />
+                </label>
+
+                <label className="settings-row">
+                  <div>
+                    <strong>Exclude Globs (comma-separated)</strong>
+                    <p>Directories skipped during fast indexing</p>
+                  </div>
+                  <input
+                    type="text"
+                    aria-label="Exclude Globs"
+                    value={config.search.excludeGlobs.join(', ')}
+                    onChange={(e) => {
+                      const excludeGlobs = e.target.value
+                        .split(',')
+                        .map((g) => g.trim())
+                        .filter(Boolean);
+                      void updateConfig((prev) => ({
+                        ...prev,
+                        search: { ...prev.search, excludeGlobs },
+                      }));
+                    }}
+                  />
+                </label>
+
+                <label className="settings-row">
+                  <div>
+                    <strong>Max Index Files</strong>
+                    <p>Safety cap on indexed files (1,000 - 1,000,000)</p>
+                  </div>
+                  <input
+                    type="number"
+                    aria-label="Max Index Files"
+                    min={1000}
+                    max={1000000}
+                    step={10000}
+                    value={config.search.maxIndexFiles}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (Number.isFinite(val) && val >= 1000 && val <= 1000000) {
+                        void updateConfig((prev) => ({
+                          ...prev,
+                          search: { ...prev.search, maxIndexFiles: Math.floor(val) },
+                        }));
+                      }
+                    }}
                   />
                 </label>
 

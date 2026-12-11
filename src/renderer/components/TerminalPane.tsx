@@ -29,6 +29,7 @@ export interface TerminalPaneProps {
   onTitleChange: (tabId: string, title: string) => void;
   onRestart: (tabId: string) => void;
   onLaunchShortcut: (shortcut: ShortcutConfig) => void;
+  onOpenFastSearch: (initialQuery?: string) => void;
 }
 
 export function TerminalPane({
@@ -47,6 +48,7 @@ export function TerminalPane({
   onTitleChange,
   onRestart,
   onLaunchShortcut,
+  onOpenFastSearch,
 }: TerminalPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -75,6 +77,7 @@ export function TerminalPane({
     onShellExit,
     onTitleChange,
     onLaunchShortcut,
+    onOpenFastSearch,
   });
 
   useEffect(() => {
@@ -88,8 +91,16 @@ export function TerminalPane({
       onShellExit,
       onTitleChange,
       onLaunchShortcut,
+      onOpenFastSearch,
     };
-  }, [onSearchOpenChange, onShellReady, onShellExit, onTitleChange, onLaunchShortcut]);
+  }, [
+    onSearchOpenChange,
+    onShellReady,
+    onShellExit,
+    onTitleChange,
+    onLaunchShortcut,
+    onOpenFastSearch,
+  ]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -203,9 +214,21 @@ export function TerminalPane({
 
     const dataDisposable = terminal.onData((data) => {
       if (data === '\r') {
-        const matchedAlias = matchAliasShortcut(lineBufferRef.current, shortcutsRef.current);
-        const typedLen = lineBufferRef.current.length;
+        const line = lineBufferRef.current;
+        const trimmedLine = line.trim();
+        const typedLen = line.length;
         lineBufferRef.current = '';
+
+        if (trimmedLine === '/find' || trimmedLine.startsWith('/find ')) {
+          if (typedLen > 0) {
+            window.yot.writePty(tabId, '\b \b'.repeat(typedLen));
+          }
+          const initialQuery = trimmedLine.slice(5).trim();
+          callbacksRef.current.onOpenFastSearch(initialQuery);
+          return;
+        }
+
+        const matchedAlias = matchAliasShortcut(line, shortcutsRef.current);
         if (matchedAlias) {
           // Erase the typed alias from the shell prompt cleanly without executing it as a command.
           if (typedLen > 0) {

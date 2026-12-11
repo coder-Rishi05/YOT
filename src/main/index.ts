@@ -5,6 +5,8 @@ import {
   IPC_CHANNELS,
   type AppInfo,
   type ConfigSnapshotPayload,
+  type FileSearchActionRequest,
+  type FileSearchQueryRequest,
   type LaunchShortcutRequest,
   type PtySpawnOptions,
   type WindowAppearanceOptions,
@@ -13,6 +15,7 @@ import {
 import { ConfigService } from './config/config-service';
 import { getPlatformPaths, getPlatformWindow } from './platform';
 import { PtyManager } from './pty/pty-manager';
+import { SearchService } from './search/search-service';
 import { ShortcutRunner } from './shortcuts/shortcut-runner';
 import { loadWindowBounds, saveWindowBounds, type WindowBoundsState } from './window/bounds';
 
@@ -27,6 +30,7 @@ let mainWindow: BrowserWindow | null = null;
 let ptyManager: PtyManager | null = null;
 let configService: ConfigService | null = null;
 let shortcutRunner: ShortcutRunner | null = null;
+let searchService: SearchService | null = null;
 
 const platformWindow = getPlatformWindow();
 platformWindow.configureAppFlags();
@@ -184,8 +188,11 @@ function createMainWindow(): BrowserWindow {
 function registerIpcHandlers(): void {
   const configFile = getPlatformPaths().getConfigFilePath();
   configService = new ConfigService(configFile);
-  configService.load();
+  const initialSnapshot = configService.load();
   configService.startWatching((snapshot) => {
+    if (!snapshot.error) {
+      searchService?.updateConfig(snapshot.config.search);
+    }
     sendToRenderer(IPC_CHANNELS.CONFIG_CHANGE, snapshot);
   });
 
@@ -194,6 +201,10 @@ function registerIpcHandlers(): void {
     onExit: (event) => sendToRenderer(IPC_CHANNELS.PTY_EXIT, event),
   });
   shortcutRunner = new ShortcutRunner(ptyManager);
+  searchService = new SearchService(initialSnapshot.config.search, ptyManager);
+  if (!process.argv.includes('--smoke-exit')) {
+    searchService.scheduleInitialIndex(500);
+  }
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, (): AppInfo => {
     return {
@@ -272,7 +283,11 @@ function registerIpcHandlers(): void {
       if (!configService) {
         throw new Error('ConfigService is not initialized');
       }
-      return configService.save(nextConfig);
+      const saved = configService.save(nextConfig);
+      if (!saved.error) {
+        searchService?.updateConfig(saved.config.search);
+      }
+      return saved;
     },
   );
 
@@ -292,6 +307,39 @@ function registerIpcHandlers(): void {
     if (!shortcutRunner) return [];
     return shortcutRunner.listInstalledApps();
   });
+
+  ipcMain.handle(IPC_CHANNELS.SEARCH_QUERY, async (_event, request: FileSearchQueryRequest) => {
+    if (!searchService) {
+      throw new Error('SearchService is not initialized');
+    }
+    return searchService.query(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SEARCH_REBUILD, async () => {
+    if (!searchService) {
+      throw new Error('SearchService is not initialized');
+    }
+    return searchService.rebuildIndex();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SEARCH_STATS, async () => {
+    if (!searchService) {
+      throw new Error('SearchService is not initialized');
+    }
+    return searchService.getStats();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SEARCH_STAT_FILE, async (_event, fullPath: string) => {
+    if (!searchService) return null;
+    return searchService.statFile(fullPath);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SEARCH_ACTION, async (_event, request: FileSearchActionRequest) => {
+    if (!searchService) {
+      return { ok: false, error: 'SearchService is not initialized' };
+    }
+    return searchService.runAction(request);
+  });
 }
 
 void app.whenReady().then(() => {
@@ -302,6 +350,7 @@ void app.whenReady().then(() => {
 app.on('before-quit', () => {
   ptyManager?.disposeAll();
   void configService?.stopWatching();
+  void searchService?.dispose();
 });
 
 app.on('window-all-closed', () => {

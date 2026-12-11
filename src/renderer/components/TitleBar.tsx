@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Palette, Plus, Search, Settings, X, Zap } from 'lucide-react';
+import { ChevronDown, FileSearch, Palette, Plus, Search, Settings, X, Zap } from 'lucide-react';
 import type { ShellProfile, WindowState } from '@shared/ipc';
 import type { TabItem } from '../store/tabs-store';
 
@@ -21,6 +21,7 @@ export interface TitleBarProps {
   themeEditorOpen: boolean;
   onOpenSettings: () => void;
   onOpenShortcuts: () => void;
+  onOpenFastSearch: () => void;
 }
 
 export function TitleBar({
@@ -41,6 +42,7 @@ export function TitleBar({
   themeEditorOpen,
   onOpenSettings,
   onOpenShortcuts,
+  onOpenFastSearch,
 }: TitleBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
@@ -296,6 +298,17 @@ export function TitleBar({
       </div>
 
       <div className="titlebar-right" data-no-drag="true">
+        <button
+          type="button"
+          className="topbar-btn"
+          data-testid="btn-fast-search"
+          title="Instant File Search (Ctrl+Shift+F / Ctrl+P)"
+          aria-label="Instant File Search"
+          onClick={onOpenFastSearch}
+        >
+          <FileSearch size={13} strokeWidth={2.2} />
+          <span>Files</span>
+        </button>
         <button
           type="button"
           className="topbar-btn"

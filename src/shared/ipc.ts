@@ -82,6 +82,55 @@ export interface LaunchShortcutResult {
   ranInTerminal?: boolean;
 }
 
+export type FileSearchAction = 'copy-path' | 'cd-folder' | 'insert-path' | 'reveal' | 'open-file';
+
+export interface FileSearchMatch {
+  fullPath: string;
+  dirPath: string;
+  fileName: string;
+  score: number;
+  nameMatches: number[];
+}
+
+export interface FileSearchIndexStats {
+  indexedFiles: number;
+  indexing: boolean;
+  lastScanMs: number;
+  roots: string[];
+  truncated: boolean;
+  error: string | null;
+}
+
+export interface FileSearchQueryRequest {
+  query: string;
+  limit?: number;
+  activeCwd?: string;
+}
+
+export interface FileSearchQueryResponse {
+  matches: FileSearchMatch[];
+  queryMs: number;
+  scopedDir: string | null;
+  stats: FileSearchIndexStats;
+}
+
+export interface FileSearchActionRequest {
+  action: FileSearchAction;
+  fullPath: string;
+  dirPath: string;
+  activeTabId?: string;
+}
+
+export interface FileSearchActionResult {
+  ok: boolean;
+  error?: string;
+}
+
+export interface FileSearchStatResult {
+  size: number;
+  mtimeMs: number;
+}
+
 export interface YotApi {
   getAppInfo: () => Promise<AppInfo>;
   listShells: () => Promise<ShellProfile[]>;
@@ -103,6 +152,11 @@ export interface YotApi {
   onConfigChange: (listener: (snapshot: ConfigSnapshotPayload) => void) => () => void;
   launchShortcut: (request: LaunchShortcutRequest) => Promise<LaunchShortcutResult>;
   listInstalledApps: () => Promise<InstalledAppEntry[]>;
+  searchFiles: (request: FileSearchQueryRequest) => Promise<FileSearchQueryResponse>;
+  rebuildSearchIndex: () => Promise<FileSearchIndexStats>;
+  getSearchStats: () => Promise<FileSearchIndexStats>;
+  statSearchFile: (fullPath: string) => Promise<FileSearchStatResult | null>;
+  runSearchAction: (request: FileSearchActionRequest) => Promise<FileSearchActionResult>;
 }
 
 export const IPC_CHANNELS = {
@@ -126,4 +180,9 @@ export const IPC_CHANNELS = {
   CONFIG_CHANGE: 'config:change',
   SHORTCUT_LAUNCH: 'shortcut:launch',
   SHORTCUT_LIST_APPS: 'shortcut:list-apps',
+  SEARCH_QUERY: 'search:query',
+  SEARCH_REBUILD: 'search:rebuild',
+  SEARCH_STATS: 'search:stats',
+  SEARCH_STAT_FILE: 'search:stat-file',
+  SEARCH_ACTION: 'search:action',
 } as const;

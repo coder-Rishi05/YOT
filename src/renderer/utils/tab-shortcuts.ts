@@ -6,6 +6,7 @@ export type TabShortcutAction =
   | { type: 'rename-tab' }
   | { type: 'open-settings' }
   | { type: 'open-palette' }
+  | { type: 'open-fast-search' }
   | { type: 'find-in-terminal' }
   | { type: 'jump-tab'; index: number };
 
@@ -32,6 +33,7 @@ export function matchTabShortcut(event: KeyboardEventLike): TabShortcutAction | 
     if (key === 't') return { type: 'new-tab' };
     if (key === 'w') return { type: 'close-tab' };
     if (key === 'r') return { type: 'rename-tab' };
+    if (key === 'f') return { type: 'open-fast-search' };
     if (key === 'tab') return { type: 'prev-tab' };
     return null;
   }
@@ -42,6 +44,10 @@ export function matchTabShortcut(event: KeyboardEventLike): TabShortcutAction | 
 
   if (key === 'k') {
     return { type: 'open-palette' };
+  }
+
+  if (key === 'p') {
+    return { type: 'open-fast-search' };
   }
 
   if (key === 'f') {
