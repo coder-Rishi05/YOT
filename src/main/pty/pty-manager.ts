@@ -11,8 +11,10 @@ import type {
 } from '../../shared/ipc';
 import { getPlatformPaths } from '../platform';
 
-const BATCH_INTERVAL_MS = 16;
+const BATCH_INTERVAL_MS = 10;
 const MAX_BATCH_CHARS = 65_536;
+export const PTY_HIGH_WATERMARK = 524_288;
+export const PTY_LOW_WATERMARK = 131_072;
 
 interface ManagedPty {
   tabId: string;
@@ -20,6 +22,8 @@ interface ManagedPty {
   shell: ShellProfile;
   pendingData: string;
   flushTimer: NodeJS.Timeout | null;
+  hasFlushedFirstChunk: boolean;
+  flow: PtyFlowController;
 }
 
 export interface PtyManagerCallbacks {
@@ -38,6 +42,50 @@ export function buildPtyEnv(baseEnv: NodeJS.ProcessEnv = process.env): Record<st
   env.COLORTERM = 'truecolor';
   env.TERM_PROGRAM = 'Yot';
   return env;
+}
+
+/**
+ * Pure watermark controller for unit-testing pause/resume backpressure cleanly.
+ */
+export class PtyFlowController {
+  private unackedBytes = 0;
+  private paused = false;
+  private readonly highWatermark: number;
+  private readonly lowWatermark: number;
+
+  constructor(
+    highWatermark: number = PTY_HIGH_WATERMARK,
+    lowWatermark: number = PTY_LOW_WATERMARK,
+  ) {
+    this.highWatermark = highWatermark;
+    this.lowWatermark = lowWatermark;
+  }
+
+  getUnackedBytes(): number {
+    return this.unackedBytes;
+  }
+
+  isPaused(): boolean {
+    return this.paused;
+  }
+
+  onSent(bytes: number): 'pause' | 'none' {
+    this.unackedBytes += Math.max(0, bytes);
+    if (!this.paused && this.unackedBytes >= this.highWatermark) {
+      this.paused = true;
+      return 'pause';
+    }
+    return 'none';
+  }
+
+  onAck(bytes: number): 'resume' | 'none' {
+    this.unackedBytes = Math.max(0, this.unackedBytes - Math.max(0, bytes));
+    if (this.paused && this.unackedBytes <= this.lowWatermark) {
+      this.paused = false;
+      return 'resume';
+    }
+    return 'none';
+  }
 }
 
 function terminateProcessTree(pid: number): void {
@@ -64,6 +112,7 @@ function terminateProcessTree(pid: number): void {
 export class PtyManager {
   private readonly sessions = new Map<string, ManagedPty>();
   private readonly callbacks: PtyManagerCallbacks;
+  private cachedShells: ShellProfile[] | null = null;
 
   constructor(callbacks: PtyManagerCallbacks) {
     this.callbacks = callbacks;
@@ -78,7 +127,10 @@ export class PtyManager {
   }
 
   listShells(): ShellProfile[] {
-    return getPlatformPaths().getAvailableShells();
+    if (!this.cachedShells) {
+      this.cachedShells = getPlatformPaths().getAvailableShells();
+    }
+    return this.cachedShells;
   }
 
   spawn(options: PtySpawnOptions): PtySpawnResult {
@@ -88,9 +140,10 @@ export class PtyManager {
     }
 
     const platformPaths = getPlatformPaths();
-    const availableShells = platformPaths.getAvailableShells();
+    const availableShells = this.listShells();
     const shell =
       (options.shellId ? availableShells.find((s) => s.id === options.shellId) : undefined) ??
+      availableShells[0] ??
       platformPaths.getDefaultShell();
 
     const defaultCwd = platformPaths.getDefaultCwd();
@@ -113,6 +166,8 @@ export class PtyManager {
       shell,
       pendingData: '',
       flushTimer: null,
+      hasFlushedFirstChunk: false,
+      flow: new PtyFlowController(),
     };
 
     this.sessions.set(options.tabId, managed);
@@ -148,6 +203,18 @@ export class PtyManager {
     const managed = this.sessions.get(tabId);
     if (!managed) return;
     managed.ptyProcess.write(data);
+  }
+
+  ackData(tabId: string, byteLength: number): void {
+    const managed = this.sessions.get(tabId);
+    if (!managed) return;
+    if (managed.flow.onAck(byteLength) === 'resume') {
+      try {
+        managed.ptyProcess.resume();
+      } catch {
+        // Ignore resume errors if process exited.
+      }
+    }
   }
 
   resize(tabId: string, cols: number, rows: number): void {
@@ -188,7 +255,8 @@ export class PtyManager {
 
   private enqueueOutput(managed: ManagedPty, chunk: string): void {
     managed.pendingData += chunk;
-    if (managed.pendingData.length >= MAX_BATCH_CHARS) {
+    if (!managed.hasFlushedFirstChunk || managed.pendingData.length >= MAX_BATCH_CHARS) {
+      managed.hasFlushedFirstChunk = true;
       this.flushOutput(managed);
       return;
     }
@@ -207,6 +275,13 @@ export class PtyManager {
     if (managed.flushTimer) {
       clearTimeout(managed.flushTimer);
       managed.flushTimer = null;
+    }
+    if (managed.flow.onSent(data.length) === 'pause') {
+      try {
+        managed.ptyProcess.pause();
+      } catch {
+        // Ignore pause errors if process exited.
+      }
     }
     this.callbacks.onData({
       tabId: managed.tabId,

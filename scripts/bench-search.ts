@@ -3,7 +3,7 @@ import {
   FileSearchIndex,
   scanFilesWithRipgrep,
   toIndexedEntry,
-} from '../src/main/search/search-engine';
+} from '../src/main/search/search-engine.ts';
 
 async function main(): Promise<void> {
   const targetDir = process.argv[2] ?? process.cwd();

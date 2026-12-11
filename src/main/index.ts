@@ -45,6 +45,11 @@ function resolveBuiltinSpritesDir(): string {
   return candidates.find((dir) => existsSync(dir)) ?? candidates[0];
 }
 
+const appBootStartMs = performance.now();
+let readyToShowLogged = false;
+let firstPtyOutputLogged = false;
+let initialIndexScheduled = false;
+
 const platformWindow = getPlatformWindow();
 platformWindow.configureAppFlags();
 
@@ -178,6 +183,10 @@ function createMainWindow(): BrowserWindow {
   win.once('ready-to-show', () => {
     win.show();
     emitWindowState();
+    if (!readyToShowLogged && process.argv.includes('--benchmark')) {
+      readyToShowLogged = true;
+      console.log(`[bench] ready-to-show: ${(performance.now() - appBootStartMs).toFixed(1)}ms`);
+    }
     if (process.argv.includes('--smoke-exit')) {
       app.quit();
     }
@@ -210,14 +219,35 @@ function registerIpcHandlers(): void {
   });
 
   ptyManager = new PtyManager({
-    onData: (event) => sendToRenderer(IPC_CHANNELS.PTY_DATA, event),
+    onData: (event) => {
+      if (!firstPtyOutputLogged) {
+        firstPtyOutputLogged = true;
+        if (process.argv.includes('--benchmark')) {
+          console.log(
+            `[bench] first-pty-data: ${(performance.now() - appBootStartMs).toFixed(1)}ms`,
+          );
+        }
+        if (!initialIndexScheduled && !process.argv.includes('--smoke-exit')) {
+          initialIndexScheduled = true;
+          searchService?.scheduleInitialIndex(500);
+        }
+      }
+      sendToRenderer(IPC_CHANNELS.PTY_DATA, event);
+    },
     onExit: (event) => sendToRenderer(IPC_CHANNELS.PTY_EXIT, event),
   });
   shortcutRunner = new ShortcutRunner(ptyManager);
+  ptyManager.listShells();
   spriteService = new SpriteService(resolveBuiltinSpritesDir(), getPlatformPaths().getConfigDir());
   searchService = new SearchService(initialSnapshot.config.search, ptyManager);
   if (!process.argv.includes('--smoke-exit')) {
-    searchService.scheduleInitialIndex(500);
+    // Fallback if shell produces no initial output within 2.5s.
+    setTimeout(() => {
+      if (!initialIndexScheduled) {
+        initialIndexScheduled = true;
+        searchService?.scheduleInitialIndex(0);
+      }
+    }, 2500).unref();
   }
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, (): AppInfo => {
@@ -252,6 +282,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.on(IPC_CHANNELS.PTY_RESIZE, (_event, tabId: string, cols: number, rows: number) => {
     ptyManager?.resize(tabId, cols, rows);
+  });
+
+  ipcMain.on(IPC_CHANNELS.PTY_ACK, (_event, tabId: string, byteLength: number) => {
+    ptyManager?.ackData(tabId, byteLength);
   });
 
   ipcMain.handle(IPC_CHANNELS.PTY_KILL, (_event, tabId: string) => {

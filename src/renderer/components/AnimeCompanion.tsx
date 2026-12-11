@@ -92,9 +92,8 @@ export function AnimeCompanion({
     drawFrame(0);
 
     const tick = (now: number) => {
-      if (stopped) return;
-      if (document.visibilityState === 'hidden') {
-        rafId = requestAnimationFrame(tick);
+      if (stopped || document.visibilityState === 'hidden') {
+        rafId = 0;
         return;
       }
 
@@ -117,11 +116,30 @@ export function AnimeCompanion({
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
+    const handleVisibilityChange = () => {
+      if (stopped) return;
+      if (document.visibilityState === 'hidden') {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastDrawTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    if (document.visibilityState !== 'hidden') {
+      rafId = requestAnimationFrame(tick);
+    }
 
     return () => {
       stopped = true;
-      cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+      }
     };
   }, [enabled, pack, imageReady, animation]);
 

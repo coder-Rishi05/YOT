@@ -138,6 +138,7 @@ export interface YotApi {
   spawnPty: (options: PtySpawnOptions) => Promise<PtySpawnResult>;
   writePty: (tabId: string, data: string) => void;
   resizePty: (tabId: string, cols: number, rows: number) => void;
+  ackPty: (tabId: string, byteLength: number) => void;
   killPty: (tabId: string) => Promise<void>;
   onPtyData: (listener: (event: PtyDataEvent) => void) => () => void;
   onPtyExit: (listener: (event: PtyExitEvent) => void) => () => void;
@@ -169,6 +170,7 @@ export const IPC_CHANNELS = {
   PTY_SPAWN: 'pty:spawn',
   PTY_WRITE: 'pty:write',
   PTY_RESIZE: 'pty:resize',
+  PTY_ACK: 'pty:ack',
   PTY_KILL: 'pty:kill',
   PTY_DATA: 'pty:data',
   PTY_EXIT: 'pty:exit',

@@ -35,6 +35,9 @@ const api: YotApi = {
   resizePty: (tabId: string, cols: number, rows: number): void => {
     ipcRenderer.send(IPC_CHANNELS.PTY_RESIZE, tabId, cols, rows);
   },
+  ackPty: (tabId: string, byteLength: number): void => {
+    ipcRenderer.send(IPC_CHANNELS.PTY_ACK, tabId, byteLength);
+  },
   killPty: (tabId: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.PTY_KILL, tabId),
   onPtyData: (listener: (event: PtyDataEvent) => void): (() => void) => {
     const handler = (_ipcEvent: IpcRendererEvent, payload: PtyDataEvent) => listener(payload);

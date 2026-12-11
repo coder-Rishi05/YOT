@@ -5,6 +5,7 @@ const OSC_133_DONE_REGEX = /\x1b\]133;D(?:;(-?\d+))?(?:\x07|\x1b\\)/g;
  * Extracts exit codes from OSC 133;D;<exitCode> shell integration sequences in PTY output.
  */
 export function extractOsc133ExitCodes(chunk: string): number[] {
+  if (!chunk.includes('\x1b]133;D')) return [];
   const codes: number[] = [];
   OSC_133_DONE_REGEX.lastIndex = 0;
   let match: RegExpExecArray | null;

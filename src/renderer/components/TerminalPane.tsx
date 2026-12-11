@@ -277,7 +277,12 @@ export function TerminalPane({
           const lastCode = exitCodes[exitCodes.length - 1];
           callbacksRef.current.onCompanionReaction(lastCode === 0 ? 'success' : 'error');
         }
-        terminal.write(event.data);
+        const chunkLen = event.data.length;
+        terminal.write(event.data, () => {
+          if (!disposed) {
+            window.yot.ackPty(tabId, chunkLen);
+          }
+        });
       }
     });
 

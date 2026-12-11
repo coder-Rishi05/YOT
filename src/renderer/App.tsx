@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import type { ShortcutConfig } from '@shared/config-schema';
 import type { WindowState } from '@shared/ipc';
 import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
 import { AnimeCompanion } from './components/AnimeCompanion';
 import { CrtOverlay } from './components/CrtOverlay';
-import { FastSearchModal } from './components/FastSearchModal';
-import { SettingsModal } from './components/SettingsModal';
-import { ShortcutPalette } from './components/ShortcutPalette';
 import { TerminalPane } from './components/TerminalPane';
-import { ThemeEditorDrawer } from './components/ThemeEditorDrawer';
 import { TitleBar } from './components/TitleBar';
+
+const FastSearchModal = lazy(() =>
+  import('./components/FastSearchModal').then((m) => ({ default: m.FastSearchModal })),
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+const ShortcutPalette = lazy(() =>
+  import('./components/ShortcutPalette').then((m) => ({ default: m.ShortcutPalette })),
+);
+const ThemeEditorDrawer = lazy(() =>
+  import('./components/ThemeEditorDrawer').then((m) => ({ default: m.ThemeEditorDrawer })),
+);
 import { useConfigStore } from './store/config-store';
 import { useTabsStore } from './store/tabs-store';
 import { applyThemeCssVars, resolveThemeFromConfig, useThemeStore } from './store/theme-store';
@@ -87,23 +96,26 @@ export function App() {
   useEffect(() => {
     let active = true;
 
-    void Promise.all([
-      window.yot.getConfig(),
-      window.yot.listShells(),
-      window.yot.listSprites(),
-    ]).then(([snapshot, available, loadedSprites]) => {
-      if (!active) return;
-      applySnapshot(snapshot);
-      setShells(available);
-      setSprites(loadedSprites);
-      if (useTabsStore.getState().tabs.length === 0) {
-        const preferred =
-          snapshot.config.general.defaultShell !== 'auto'
-            ? snapshot.config.general.defaultShell
-            : available[0]?.id;
-        createTab(preferred);
+    void Promise.all([window.yot.getConfig(), window.yot.listShells()]).then(
+      ([snapshot, available]) => {
+        if (!active) return;
+        applySnapshot(snapshot);
+        setShells(available);
+        if (useTabsStore.getState().tabs.length === 0) {
+          const preferred =
+            snapshot.config.general.defaultShell !== 'auto'
+              ? snapshot.config.general.defaultShell
+              : available[0]?.id;
+          createTab(preferred);
+        }
+      },
+    );
+
+    const spriteTimer = window.setTimeout(() => {
+      if (active) {
+        loadSprites();
       }
-    });
+    }, 120);
 
     const offConfig = window.yot.onConfigChange((snapshot) => {
       if (active) {
@@ -125,13 +137,14 @@ export function App() {
 
     return () => {
       active = false;
+      window.clearTimeout(spriteTimer);
       offConfig();
       offWindowState();
       if (reactionTimerRef.current !== null) {
         window.clearTimeout(reactionTimerRef.current);
       }
     };
-  }, [applySnapshot, setShells, createTab]);
+  }, [applySnapshot, setShells, createTab, loadSprites]);
 
   const triggerCompanionReaction = useCallback((nextAnim: SpriteAnimationName, force = false) => {
     const reactEnabled = useConfigStore.getState().config.companion.reactToCommands;
@@ -367,14 +380,18 @@ export function App() {
           }
         />
 
-        <ThemeEditorDrawer
-          open={editorOpen}
-          resolvedTheme={resolvedTheme}
-          onClose={() => {
-            setEditorOpen(false);
-            focusActiveTerminal();
-          }}
-        />
+        <Suspense fallback={null}>
+          {editorOpen && (
+            <ThemeEditorDrawer
+              open={editorOpen}
+              resolvedTheme={resolvedTheme}
+              onClose={() => {
+                setEditorOpen(false);
+                focusActiveTerminal();
+              }}
+            />
+          )}
+        </Suspense>
 
         {(configError || launchError) && (
           <div
@@ -415,43 +432,49 @@ export function App() {
         )}
       </main>
 
-      {fastSearchOpen && (
-        <FastSearchModal
-          initialQuery={fastSearchInitialQuery}
-          defaultAction={config.search.defaultAction}
-          activeTabId={activeTabId ?? undefined}
-          onClose={() => {
-            setFastSearchOpen(false);
-            focusActiveTerminal();
-          }}
-          onOpenSearchSettings={() => setSettingsOpen(true, 'search')}
-        />
-      )}
+      <Suspense fallback={null}>
+        {fastSearchOpen && (
+          <FastSearchModal
+            initialQuery={fastSearchInitialQuery}
+            defaultAction={config.search.defaultAction}
+            activeTabId={activeTabId ?? undefined}
+            onClose={() => {
+              setFastSearchOpen(false);
+              focusActiveTerminal();
+            }}
+            onOpenSearchSettings={() => setSettingsOpen(true, 'search')}
+          />
+        )}
 
-      <ShortcutPalette
-        open={paletteOpen}
-        shortcuts={config.shortcuts}
-        onClose={() => {
-          setPaletteOpen(false);
-          focusActiveTerminal();
-        }}
-        onLaunchShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
-        onOpenManager={() => setSettingsOpen(true, 'shortcuts')}
-      />
+        {paletteOpen && (
+          <ShortcutPalette
+            open={paletteOpen}
+            shortcuts={config.shortcuts}
+            onClose={() => {
+              setPaletteOpen(false);
+              focusActiveTerminal();
+            }}
+            onLaunchShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
+            onOpenManager={() => setSettingsOpen(true, 'shortcuts')}
+          />
+        )}
 
-      <SettingsModal
-        open={settingsOpen}
-        shells={shells}
-        sprites={sprites}
-        onClose={() => {
-          setSettingsOpen(false);
-          focusActiveTerminal();
-        }}
-        onOpenThemeStudio={() => setEditorOpen(true)}
-        onRunShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
-        onSpritesChanged={loadSprites}
-        onPreviewReaction={(anim) => triggerCompanionReaction(anim, true)}
-      />
+        {settingsOpen && (
+          <SettingsModal
+            open={settingsOpen}
+            shells={shells}
+            sprites={sprites}
+            onClose={() => {
+              setSettingsOpen(false);
+              focusActiveTerminal();
+            }}
+            onOpenThemeStudio={() => setEditorOpen(true)}
+            onRunShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
+            onSpritesChanged={loadSprites}
+            onPreviewReaction={(anim) => triggerCompanionReaction(anim, true)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

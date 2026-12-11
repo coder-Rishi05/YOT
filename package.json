@@ -16,7 +16,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bench:pty": "node scripts/bench-pty.ts",
+    "bench:search": "node scripts/bench-search.ts"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "5.3.1",

@@ -94,15 +94,22 @@ export function toIndexedEntry(fullPath: string): IndexedFileEntry {
   };
 }
 
-function isSubsequence(haystack: string, needle: string): boolean {
-  let qi = 0;
-  const nLen = needle.length;
-  for (let i = 0; i < haystack.length && qi < nLen; i += 1) {
-    if (haystack.charCodeAt(i) === needle.charCodeAt(qi)) {
-      qi += 1;
-    }
+function computeCharMask(lower: string): number {
+  let mask = 0;
+  for (let i = 0; i < lower.length; i += 1) {
+    mask |= 1 << (lower.charCodeAt(i) & 31);
   }
-  return qi === nLen;
+  return mask >>> 0;
+}
+
+function isSubsequence(haystack: string, needle: string): boolean {
+  let pos = 0;
+  for (let qi = 0; qi < needle.length; qi += 1) {
+    pos = haystack.indexOf(needle[qi], pos);
+    if (pos === -1) return false;
+    pos += 1;
+  }
+  return true;
 }
 
 export async function scanFilesWithRipgrep(
@@ -213,6 +220,8 @@ export class FileSearchIndex {
   private entries: IndexedFileEntry[] = [];
   private namesLower: string[] = [];
   private pathsLower: string[] = [];
+  private nameMasks: Uint32Array = new Uint32Array(0);
+  private pathMasks: Uint32Array = new Uint32Array(0);
   private nameSnapshot: SnapshotKey<IndexedFileEntry> | null = null;
   private stats: FileSearchIndexStats = {
     indexedFiles: 0,
@@ -227,10 +236,28 @@ export class FileSearchIndex {
     entries: IndexedFileEntry[],
     meta: { roots: string[]; lastScanMs: number; truncated: boolean; error?: string | null },
   ): void {
+    const count = entries.length;
+    const namesLower = new Array<string>(count);
+    const pathsLower = new Array<string>(count);
+    const nameMasks = new Uint32Array(count);
+    const pathMasks = new Uint32Array(count);
+
+    for (let i = 0; i < count; i += 1) {
+      const nl = entries[i].fileName.toLowerCase();
+      const pl = entries[i].searchPath.toLowerCase();
+      namesLower[i] = nl;
+      pathsLower[i] = pl;
+      nameMasks[i] = computeCharMask(nl);
+      pathMasks[i] = computeCharMask(pl);
+    }
+
     this.entries = entries;
-    this.namesLower = entries.map((e) => e.fileName.toLowerCase());
-    this.pathsLower = entries.map((e) => e.searchPath.toLowerCase());
-    if (entries.length > 0) {
+    this.namesLower = namesLower;
+    this.pathsLower = pathsLower;
+    this.nameMasks = nameMasks;
+    this.pathMasks = pathMasks;
+
+    if (count > 0) {
       this.nameSnapshot = fuzzysort.snapshot(entries, { key: 'fileName' });
       // Pre-warm prepared targets once at index time so interactive queries run in < 15ms.
       fuzzysort.go('w', this.nameSnapshot, { limit: 1 });
@@ -277,20 +304,25 @@ export class FileSearchIndex {
 
     const qNorm = trimmed.replace(/\\/g, '/');
     const qLower = qNorm.toLowerCase();
+    const queryMask = computeCharMask(qLower);
     const isPathQuery = qNorm.includes('/');
     const total = this.entries.length;
+    const { nameMasks, pathMasks } = this;
 
     if (isPathQuery) {
       const candidates: IndexedFileEntry[] = [];
       for (let i = 0; i < total; i += 1) {
-        if (this.pathsLower[i].includes(qLower)) {
+        if ((pathMasks[i] & queryMask) === queryMask && this.pathsLower[i].includes(qLower)) {
           candidates.push(this.entries[i]);
           if (candidates.length >= 250) break;
         }
       }
       if (candidates.length === 0) {
         for (let i = 0; i < total; i += 1) {
-          if (isSubsequence(this.pathsLower[i], qLower)) {
+          if (
+            (pathMasks[i] & queryMask) === queryMask &&
+            isSubsequence(this.pathsLower[i], qLower)
+          ) {
             candidates.push(this.entries[i]);
             if (candidates.length >= 250) break;
           }
@@ -315,26 +347,87 @@ export class FileSearchIndex {
       };
     }
 
-    // Fast exact-substring pass avoids full DP scoring when hundreds of files match a prefix.
+    // Single-pass bitmask pre-filter collects exact substring matches and subsequence candidates simultaneously.
     const exactCandidates: IndexedFileEntry[] = [];
+    const subseqCandidates: IndexedFileEntry[] = [];
+    const pathCandidates: IndexedFileEntry[] = [];
+    const checkSubseq = qLower.length >= 2;
+
     for (let i = 0; i < total; i += 1) {
-      if (this.namesLower[i].includes(qLower)) {
-        exactCandidates.push(this.entries[i]);
-        if (exactCandidates.length >= 250) break;
+      if ((nameMasks[i] & queryMask) === queryMask) {
+        const name = this.namesLower[i];
+        if (name.includes(qLower)) {
+          exactCandidates.push(this.entries[i]);
+          if (exactCandidates.length >= 250) break;
+        } else if (checkSubseq && exactCandidates.length < 50 && subseqCandidates.length <= 1000) {
+          if (isSubsequence(name, qLower)) {
+            subseqCandidates.push(this.entries[i]);
+          }
+        }
+      } else if (
+        exactCandidates.length === 0 &&
+        subseqCandidates.length === 0 &&
+        pathCandidates.length < 250 &&
+        (pathMasks[i] & queryMask) === queryMask &&
+        this.pathsLower[i].includes(qLower)
+      ) {
+        pathCandidates.push(this.entries[i]);
       }
     }
 
-    const ranked =
-      exactCandidates.length >= 50 || !this.nameSnapshot
-        ? fuzzysort.go(trimmed, exactCandidates, {
-            key: 'fileName',
-            limit,
-            threshold: 0.1,
-          })
-        : fuzzysort.go(trimmed, this.nameSnapshot, {
-            limit,
-            threshold: 0.25,
-          });
+    let ranked: readonly KeyResult<IndexedFileEntry>[];
+    if (exactCandidates.length >= 50 || qLower.length === 1 || !this.nameSnapshot) {
+      ranked = fuzzysort.go(trimmed, exactCandidates, {
+        key: 'fileName',
+        limit,
+        threshold: 0.1,
+      });
+    } else if (subseqCandidates.length <= 1000) {
+      const merged =
+        exactCandidates.length > 0 && subseqCandidates.length > 0
+          ? [...exactCandidates, ...subseqCandidates]
+          : exactCandidates.length > 0
+            ? exactCandidates
+            : subseqCandidates;
+      ranked = fuzzysort.go(trimmed, merged, {
+        key: 'fileName',
+        limit,
+        threshold: 0.1,
+      });
+    } else {
+      ranked = fuzzysort.go(trimmed, this.nameSnapshot, {
+        limit,
+        threshold: 0.25,
+      });
+    }
+
+    if (ranked.length === 0) {
+      if (pathCandidates.length === 0) {
+        for (let i = 0; i < total; i += 1) {
+          if ((pathMasks[i] & queryMask) === queryMask && this.pathsLower[i].includes(qLower)) {
+            pathCandidates.push(this.entries[i]);
+            if (pathCandidates.length >= 250) break;
+          }
+        }
+      }
+      if (pathCandidates.length > 0) {
+        const pathRanked = fuzzysort.go(qNorm, pathCandidates, {
+          key: 'searchPath',
+          limit,
+          threshold: 0.1,
+        });
+        return {
+          matches: pathRanked.map((res: KeyResult<IndexedFileEntry>) => ({
+            fullPath: res.obj.fullPath,
+            dirPath: res.obj.dirPath,
+            fileName: res.obj.fileName,
+            score: Math.min(1, res.score),
+            nameMatches: [],
+          })),
+          queryMs: Math.round((performance.now() - start) * 100) / 100,
+        };
+      }
+    }
 
     const matches: FileSearchMatch[] = ranked.map((res: KeyResult<IndexedFileEntry>) => ({
       fullPath: res.obj.fullPath,
