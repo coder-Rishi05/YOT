@@ -1,34 +1,46 @@
 import { useEffect, useState } from 'react';
 import {
+  Check,
+  Copy,
   ExternalLink,
   Palette,
   Play,
   Plus,
   Settings as SettingsIcon,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type { ShortcutConfig } from '@shared/config-schema';
 import type { InstalledAppEntry, ShellProfile } from '@shared/ipc';
+import { getShellIntegrationSnippet } from '@shared/shell-reactions';
+import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
 import { BUILTIN_THEMES, type CursorStyle } from '@shared/themes';
 import { useConfigStore, type SettingsTab } from '../store/config-store';
 import { getAllThemes } from '../store/theme-store';
 import { formatKeyEventCombo } from '../utils/shortcuts';
+import { SpritePreviewCanvas } from './SpritePreviewCanvas';
 
 export interface SettingsModalProps {
   open: boolean;
   shells: ShellProfile[];
+  sprites: LoadedSpritePack[];
   onClose: () => void;
   onOpenThemeStudio: () => void;
   onRunShortcut: (shortcut: ShortcutConfig) => void;
+  onSpritesChanged: () => void;
+  onPreviewReaction: (reaction: SpriteAnimationName) => void;
 }
 
 export function SettingsModal({
   open,
   shells,
+  sprites,
   onClose,
   onOpenThemeStudio,
   onRunShortcut,
+  onSpritesChanged,
+  onPreviewReaction,
 }: SettingsModalProps) {
   const config = useConfigStore((s) => s.config);
   const configPath = useConfigStore((s) => s.configPath);
@@ -43,6 +55,16 @@ export function SettingsModal({
   const [alias, setAlias] = useState('');
   const [recordingKey, setRecordingKey] = useState(false);
   const [installedApps, setInstalledApps] = useState<InstalledAppEntry[]>([]);
+  const [spriteName, setSpriteName] = useState('');
+  const [spriteCols, setSpriteCols] = useState(4);
+  const [spriteRows, setSpriteRows] = useState(4);
+  const [spriteFps, setSpriteFps] = useState(8);
+  const [spriteDataUrl, setSpriteDataUrl] = useState('');
+  const [spriteImgSize, setSpriteImgSize] = useState<{ width: number; height: number } | null>(
+    null,
+  );
+  const [spriteError, setSpriteError] = useState<string | null>(null);
+  const [copiedHook, setCopiedHook] = useState(false);
 
   useEffect(() => {
     if (!open || activeSection !== 'shortcuts' || installedApps.length > 0) return;
@@ -379,10 +401,11 @@ export function SettingsModal({
                 <label className="settings-toggle-row">
                   <div>
                     <strong>Pixel UI Mode</strong>
-                    <p>Enable pixel-art UI borders and retro accents (expanded in Phase 8)</p>
+                    <p>Enable pixel-art UI borders, Silkscreen headers, and stepped shadows</p>
                   </div>
                   <input
                     type="checkbox"
+                    data-testid="toggle-pixel-mode"
                     checked={config.appearance.pixelMode}
                     onChange={(e) =>
                       void updateConfig((prev) => ({
@@ -396,10 +419,11 @@ export function SettingsModal({
                 <label className="settings-toggle-row">
                   <div>
                     <strong>CRT Scanlines</strong>
-                    <p>Optional retro monitor scanline overlay (expanded in Phase 8)</p>
+                    <p>Non-blocking retro monitor scanline overlay over terminal</p>
                   </div>
                   <input
                     type="checkbox"
+                    data-testid="toggle-crt-effect"
                     checked={config.appearance.crtEffect.enabled}
                     onChange={(e) =>
                       void updateConfig((prev) => ({
@@ -412,6 +436,61 @@ export function SettingsModal({
                     }
                   />
                 </label>
+
+                {config.appearance.crtEffect.enabled && (
+                  <>
+                    <label className="settings-row">
+                      <div>
+                        <strong>
+                          Scanline Intensity (
+                          {Math.round(config.appearance.crtEffect.scanlineOpacity * 100)}%)
+                        </strong>
+                        <p>Adjust darkness of CRT scanlines</p>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.02}
+                        max={0.5}
+                        step={0.02}
+                        value={config.appearance.crtEffect.scanlineOpacity}
+                        onChange={(e) =>
+                          void updateConfig((prev) => ({
+                            ...prev,
+                            appearance: {
+                              ...prev.appearance,
+                              crtEffect: {
+                                ...prev.appearance.crtEffect,
+                                scanlineOpacity: Number(e.target.value),
+                              },
+                            },
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="settings-toggle-row">
+                      <div>
+                        <strong>CRT Vignette</strong>
+                        <p>Subtle curved phosphor edge glow</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={config.appearance.crtEffect.vignette}
+                        onChange={(e) =>
+                          void updateConfig((prev) => ({
+                            ...prev,
+                            appearance: {
+                              ...prev.appearance,
+                              crtEffect: {
+                                ...prev.appearance.crtEffect,
+                                vignette: e.target.checked,
+                              },
+                            },
+                          }))
+                        }
+                      />
+                    </label>
+                  </>
+                )}
               </div>
             )}
 
@@ -745,10 +824,11 @@ export function SettingsModal({
                 <label className="settings-toggle-row">
                   <div>
                     <strong>Enable Companion Sprite</strong>
-                    <p>Show animated 2D pixel sprite in terminal corner (Phase 8)</p>
+                    <p>Show animated 2D pixel character in terminal corner</p>
                   </div>
                   <input
                     type="checkbox"
+                    data-testid="toggle-companion-enabled"
                     checked={config.companion.enabled}
                     onChange={(e) =>
                       void updateConfig((prev) => ({
@@ -758,6 +838,79 @@ export function SettingsModal({
                     }
                   />
                 </label>
+
+                <div className="sprite-picker-grid" data-testid="sprite-picker-grid">
+                  {sprites.map((pack) => {
+                    const selected = config.companion.characterId === pack.manifest.id;
+                    const cols = pack.manifest.animations.idle.frames;
+                    return (
+                      <div
+                        key={pack.manifest.id}
+                        className={`sprite-card ${selected ? 'is-selected' : ''}`}
+                        data-testid={`sprite-card-${pack.manifest.id}`}
+                      >
+                        <button
+                          type="button"
+                          className="sprite-card-select"
+                          onClick={() =>
+                            void updateConfig((prev) => ({
+                              ...prev,
+                              companion: { ...prev.companion, characterId: pack.manifest.id },
+                            }))
+                          }
+                        >
+                          <SpritePreviewCanvas
+                            sheetDataUrl={pack.sheetDataUrl}
+                            cols={cols}
+                            rows={4}
+                            fps={pack.manifest.fps}
+                            displaySize={44}
+                          />
+                          <div className="sprite-card-meta">
+                            <strong>{pack.manifest.name}</strong>
+                            <small>{pack.manifest.license}</small>
+                          </div>
+                          {selected && <Check size={14} className="theme-check-icon" />}
+                        </button>
+                        {!pack.isBuiltin && (
+                          <button
+                            type="button"
+                            className="theme-delete-btn"
+                            title={`Delete ${pack.manifest.name}`}
+                            onClick={() => {
+                              void window.yot.deleteCustomSprite(pack.manifest.id).then(() => {
+                                if (selected) {
+                                  void updateConfig((prev) => ({
+                                    ...prev,
+                                    companion: { ...prev.companion, characterId: 'bit-neko' },
+                                  }));
+                                }
+                                onSpritesChanged();
+                              });
+                            }}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="reaction-preview-bar">
+                  <span>Preview reaction:</span>
+                  {(['idle', 'typing', 'success', 'error'] as SpriteAnimationName[]).map((anim) => (
+                    <button
+                      key={anim}
+                      type="button"
+                      className="topbar-btn"
+                      data-testid={`preview-reaction-${anim}`}
+                      onClick={() => onPreviewReaction(anim)}
+                    >
+                      {anim}
+                    </button>
+                  ))}
+                </div>
 
                 <label className="settings-row">
                   <div>
@@ -802,6 +955,183 @@ export function SettingsModal({
                     }
                   />
                 </label>
+
+                <label className="settings-toggle-row">
+                  <div>
+                    <strong>React to Command Exit Status</strong>
+                    <p>Plays success/error animation on OSC 133 shell exit codes</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={config.companion.reactToCommands}
+                    onChange={(e) =>
+                      void updateConfig((prev) => ({
+                        ...prev,
+                        companion: { ...prev.companion, reactToCommands: e.target.checked },
+                      }))
+                    }
+                  />
+                </label>
+
+                {(() => {
+                  const hook = getShellIntegrationSnippet(shells[0]?.id ?? 'bash');
+                  return (
+                    <div className="config-path-box">
+                      <div className="settings-section-head">
+                        <span>Optional Shell Hook ({hook.title})</span>
+                        <button
+                          type="button"
+                          className="drawer-link-btn"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(hook.snippet);
+                            setCopiedHook(true);
+                            setTimeout(() => setCopiedHook(false), 1500);
+                          }}
+                        >
+                          <Copy size={11} />
+                          <span>{copiedHook ? 'Copied!' : 'Copy Snippet'}</span>
+                        </button>
+                      </div>
+                      <code>{hook.snippet}</code>
+                    </div>
+                  );
+                })()}
+
+                <form
+                  className="shortcut-form"
+                  data-testid="sprite-importer-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!spriteDataUrl || !spriteImgSize || !spriteName.trim()) return;
+                    setSpriteError(null);
+                    void window.yot
+                      .importSprite({
+                        name: spriteName.trim(),
+                        sheetBase64: spriteDataUrl,
+                        cols: spriteCols,
+                        rows: spriteRows,
+                        imageWidth: spriteImgSize.width,
+                        imageHeight: spriteImgSize.height,
+                        fps: spriteFps,
+                      })
+                      .then((created) => {
+                        onSpritesChanged();
+                        void updateConfig((prev) => ({
+                          ...prev,
+                          companion: {
+                            ...prev.companion,
+                            enabled: true,
+                            characterId: created.manifest.id,
+                          },
+                        }));
+                        setSpriteName('');
+                        setSpriteDataUrl('');
+                        setSpriteImgSize(null);
+                      })
+                      .catch((err: unknown) => {
+                        setSpriteError(err instanceof Error ? err.message : String(err));
+                      });
+                  }}
+                >
+                  <strong>Import Custom PNG Sprite Sheet</strong>
+                  <div className="shortcut-form-grid">
+                    <label>
+                      <span>Character Name</span>
+                      <input
+                        type="text"
+                        placeholder="My Mascot"
+                        data-testid="sprite-import-name"
+                        value={spriteName}
+                        onChange={(e) => setSpriteName(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>PNG Sprite Sheet</span>
+                      <input
+                        type="file"
+                        accept="image/png"
+                        data-testid="sprite-import-file"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setSpriteError(null);
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const url = typeof reader.result === 'string' ? reader.result : '';
+                            if (!url) return;
+                            const img = new Image();
+                            img.onload = () => {
+                              setSpriteImgSize({ width: img.width, height: img.height });
+                              setSpriteDataUrl(url);
+                              if (!spriteName.trim()) {
+                                setSpriteName(file.name.replace(/\.png$/i, ''));
+                              }
+                            };
+                            img.src = url;
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+                    <label>
+                      <span>Columns (Frames per row)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={32}
+                        data-testid="sprite-import-cols"
+                        value={spriteCols}
+                        onChange={(e) => setSpriteCols(Math.max(1, Number(e.target.value) || 1))}
+                      />
+                    </label>
+                    <label>
+                      <span>Rows (idle, typing, ok, err)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={16}
+                        data-testid="sprite-import-rows"
+                        value={spriteRows}
+                        onChange={(e) => setSpriteRows(Math.max(1, Number(e.target.value) || 1))}
+                      />
+                    </label>
+                    <label>
+                      <span>FPS</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={30}
+                        value={spriteFps}
+                        onChange={(e) => setSpriteFps(Math.max(1, Number(e.target.value) || 8))}
+                      />
+                    </label>
+                    {spriteDataUrl && spriteImgSize && (
+                      <div className="sprite-import-preview">
+                        <SpritePreviewCanvas
+                          sheetDataUrl={spriteDataUrl}
+                          cols={spriteCols}
+                          rows={spriteRows}
+                          fps={spriteFps}
+                          displaySize={48}
+                        />
+                        <span>
+                          Frame: {Math.floor(spriteImgSize.width / spriteCols)}&times;
+                          {Math.floor(spriteImgSize.height / spriteRows)}px
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  {spriteError && <span className="search-miss">{spriteError}</span>}
+                  <button
+                    type="submit"
+                    className="shortcut-add-btn"
+                    data-testid="btn-import-sprite"
+                    disabled={!spriteDataUrl || !spriteImgSize || !spriteName.trim()}
+                  >
+                    <Upload size={13} />
+                    <span>Import Sprite</span>
+                  </button>
+                </form>
               </div>
             )}
           </div>

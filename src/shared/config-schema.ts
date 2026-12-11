@@ -118,7 +118,7 @@ export const YotConfigSchema = z.object({
     .prefault({}),
   companion: z
     .object({
-      enabled: z.boolean().default(false),
+      enabled: z.boolean().default(true),
       characterId: z.string().min(1).default('bit-neko'),
       position: z.enum(['bottom-right', 'bottom-left', 'top-right']).default('bottom-right'),
       scale: z.number().int().min(1).max(4).default(2),

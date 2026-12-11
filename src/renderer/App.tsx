@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import type { ShortcutConfig } from '@shared/config-schema';
 import type { WindowState } from '@shared/ipc';
+import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
+import { AnimeCompanion } from './components/AnimeCompanion';
+import { CrtOverlay } from './components/CrtOverlay';
 import { FastSearchModal } from './components/FastSearchModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShortcutPalette } from './components/ShortcutPalette';
@@ -47,6 +50,7 @@ export function App() {
   const configError = useConfigStore((s) => s.error);
   const settingsOpen = useConfigStore((s) => s.settingsOpen);
   const applySnapshot = useConfigStore((s) => s.applySnapshot);
+  const updateConfig = useConfigStore((s) => s.updateConfig);
   const setSettingsOpen = useConfigStore((s) => s.setSettingsOpen);
   const toggleSettings = useConfigStore((s) => s.toggleSettings);
   const dismissError = useConfigStore((s) => s.dismissError);
@@ -62,6 +66,15 @@ export function App() {
   const [fastSearchOpen, setFastSearchOpen] = useState(false);
   const [fastSearchInitialQuery, setFastSearchInitialQuery] = useState('');
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [sprites, setSprites] = useState<LoadedSpritePack[]>([]);
+  const [companionAnimation, setCompanionAnimation] = useState<SpriteAnimationName>('idle');
+  const reactionTimerRef = useRef<number | null>(null);
+
+  const loadSprites = useCallback(() => {
+    void window.yot.listSprites().then((loaded) => {
+      setSprites(loaded);
+    });
+  }, []);
 
   useEffect(() => {
     applyThemeCssVars(document.documentElement, resolvedTheme);
@@ -74,20 +87,23 @@ export function App() {
   useEffect(() => {
     let active = true;
 
-    void Promise.all([window.yot.getConfig(), window.yot.listShells()]).then(
-      ([snapshot, available]) => {
-        if (!active) return;
-        applySnapshot(snapshot);
-        setShells(available);
-        if (useTabsStore.getState().tabs.length === 0) {
-          const preferred =
-            snapshot.config.general.defaultShell !== 'auto'
-              ? snapshot.config.general.defaultShell
-              : available[0]?.id;
-          createTab(preferred);
-        }
-      },
-    );
+    void Promise.all([
+      window.yot.getConfig(),
+      window.yot.listShells(),
+      window.yot.listSprites(),
+    ]).then(([snapshot, available, loadedSprites]) => {
+      if (!active) return;
+      applySnapshot(snapshot);
+      setShells(available);
+      setSprites(loadedSprites);
+      if (useTabsStore.getState().tabs.length === 0) {
+        const preferred =
+          snapshot.config.general.defaultShell !== 'auto'
+            ? snapshot.config.general.defaultShell
+            : available[0]?.id;
+        createTab(preferred);
+      }
+    });
 
     const offConfig = window.yot.onConfigChange((snapshot) => {
       if (active) {
@@ -111,8 +127,33 @@ export function App() {
       active = false;
       offConfig();
       offWindowState();
+      if (reactionTimerRef.current !== null) {
+        window.clearTimeout(reactionTimerRef.current);
+      }
     };
   }, [applySnapshot, setShells, createTab]);
+
+  const triggerCompanionReaction = useCallback((nextAnim: SpriteAnimationName, force = false) => {
+    const reactEnabled = useConfigStore.getState().config.companion.reactToCommands;
+    if (!force && !reactEnabled) return;
+
+    if (reactionTimerRef.current !== null) {
+      window.clearTimeout(reactionTimerRef.current);
+      reactionTimerRef.current = null;
+    }
+
+    setCompanionAnimation(nextAnim);
+
+    if (nextAnim === 'typing') {
+      reactionTimerRef.current = window.setTimeout(() => {
+        setCompanionAnimation('idle');
+      }, 650);
+    } else if (nextAnim === 'success' || nextAnim === 'error') {
+      reactionTimerRef.current = window.setTimeout(() => {
+        setCompanionAnimation('idle');
+      }, 1400);
+    }
+  }, []);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -136,11 +177,21 @@ export function App() {
     }
   }, []);
 
+  const focusActiveTerminal = useCallback(() => {
+    requestAnimationFrame(() => {
+      const activeTextarea = document.querySelector<HTMLTextAreaElement>(
+        '.terminal-pane.is-active .xterm-helper-textarea',
+      );
+      activeTextarea?.focus();
+    });
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && useConfigStore.getState().settingsOpen) {
         event.preventDefault();
         setSettingsOpen(false);
+        focusActiveTerminal();
         return;
       }
 
@@ -214,30 +265,28 @@ export function App() {
     setSettingsOpen,
     setTabSearchOpen,
     jumpToTabIndex,
+    focusActiveTerminal,
   ]);
 
-  const focusActiveTerminal = useCallback(() => {
-    requestAnimationFrame(() => {
-      const activeTextarea = document.querySelector<HTMLTextAreaElement>(
-        '.terminal-pane.is-active .xterm-helper-textarea',
-      );
-      activeTextarea?.focus();
-    });
-  }, []);
-
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
+  const activeSpritePack =
+    sprites.find((s) => s.manifest.id === config.companion.characterId) ?? sprites[0] ?? null;
 
   const shellClasses = [
     'app-shell',
     windowState.isMaximized ? 'window-maximized' : 'window-restored',
     windowState.platform === 'linux' ? 'window-linux' : 'window-windows',
-  ].join(' ');
+    config.appearance.pixelMode ? 'pixel-mode' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div
       className={shellClasses}
       data-testid="app-shell"
       data-theme-id={resolvedTheme.id}
+      data-pixel-mode={config.appearance.pixelMode ? 'true' : 'false'}
       data-maximized={windowState.isMaximized ? 'true' : 'false'}
       data-session-type={windowState.sessionType}
     >
@@ -292,8 +341,31 @@ export function App() {
               setFastSearchInitialQuery(initial ?? '');
               setFastSearchOpen(true);
             }}
+            onCompanionReaction={(reaction) => triggerCompanionReaction(reaction)}
           />
         ))}
+
+        <CrtOverlay
+          enabled={config.appearance.crtEffect.enabled}
+          scanlineOpacity={config.appearance.crtEffect.scanlineOpacity}
+          vignette={config.appearance.crtEffect.vignette}
+        />
+
+        <AnimeCompanion
+          enabled={config.companion.enabled}
+          pack={activeSpritePack}
+          animation={companionAnimation}
+          position={config.companion.position}
+          scale={config.companion.scale}
+          opacity={config.companion.opacity}
+          onReactionComplete={() => setCompanionAnimation('idle')}
+          onHide={() =>
+            void updateConfig((prev) => ({
+              ...prev,
+              companion: { ...prev.companion, enabled: false },
+            }))
+          }
+        />
 
         <ThemeEditorDrawer
           open={editorOpen}
@@ -370,12 +442,15 @@ export function App() {
       <SettingsModal
         open={settingsOpen}
         shells={shells}
+        sprites={sprites}
         onClose={() => {
           setSettingsOpen(false);
           focusActiveTerminal();
         }}
         onOpenThemeStudio={() => setEditorOpen(true)}
         onRunShortcut={(shortcut) => void handleLaunchShortcut(shortcut)}
+        onSpritesChanged={loadSprites}
+        onPreviewReaction={(anim) => triggerCompanionReaction(anim, true)}
       />
     </div>
   );

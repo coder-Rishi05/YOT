@@ -19,6 +19,9 @@ export interface ThemeEditorDrawerProps {
 
 const FONT_CHOICES = [
   { label: 'JetBrains Mono', value: '"JetBrains Mono", "Cascadia Mono", Consolas, monospace' },
+  { label: 'VT323 (Retro CRT)', value: '"VT323", "JetBrains Mono", monospace' },
+  { label: 'Silkscreen (Pixel UI)', value: '"Silkscreen", "JetBrains Mono", monospace' },
+  { label: 'Press Start 2P (8-Bit)', value: '"Press Start 2P", "JetBrains Mono", monospace' },
   { label: 'Cascadia Mono', value: '"Cascadia Mono", Consolas, monospace' },
   { label: 'Consolas', value: 'Consolas, "Courier New", monospace' },
   { label: 'System Monospace', value: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' },

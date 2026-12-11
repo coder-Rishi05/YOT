@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
 import type { YotConfig } from '../shared/config-schema';
+import type { ImportSpriteRequest } from '../shared/sprites';
 import {
   IPC_CHANNELS,
   type AppInfo,
@@ -17,6 +19,7 @@ import { getPlatformPaths, getPlatformWindow } from './platform';
 import { PtyManager } from './pty/pty-manager';
 import { SearchService } from './search/search-service';
 import { ShortcutRunner } from './shortcuts/shortcut-runner';
+import { SpriteService } from './sprites/sprite-service';
 import { loadWindowBounds, saveWindowBounds, type WindowBoundsState } from './window/bounds';
 
 const WINDOW_CONSTRAINTS = {
@@ -31,6 +34,16 @@ let ptyManager: PtyManager | null = null;
 let configService: ConfigService | null = null;
 let shortcutRunner: ShortcutRunner | null = null;
 let searchService: SearchService | null = null;
+let spriteService: SpriteService | null = null;
+
+function resolveBuiltinSpritesDir(): string {
+  const candidates = [
+    join(app.getAppPath(), 'assets', 'sprites'),
+    join(process.cwd(), 'assets', 'sprites'),
+    join(process.resourcesPath, 'assets', 'sprites'),
+  ];
+  return candidates.find((dir) => existsSync(dir)) ?? candidates[0];
+}
 
 const platformWindow = getPlatformWindow();
 platformWindow.configureAppFlags();
@@ -201,6 +214,7 @@ function registerIpcHandlers(): void {
     onExit: (event) => sendToRenderer(IPC_CHANNELS.PTY_EXIT, event),
   });
   shortcutRunner = new ShortcutRunner(ptyManager);
+  spriteService = new SpriteService(resolveBuiltinSpritesDir(), getPlatformPaths().getConfigDir());
   searchService = new SearchService(initialSnapshot.config.search, ptyManager);
   if (!process.argv.includes('--smoke-exit')) {
     searchService.scheduleInitialIndex(500);
@@ -339,6 +353,21 @@ function registerIpcHandlers(): void {
       return { ok: false, error: 'SearchService is not initialized' };
     }
     return searchService.runAction(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SPRITES_LIST, () => {
+    return spriteService?.listSprites() ?? [];
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SPRITES_IMPORT, (_event, request: ImportSpriteRequest) => {
+    if (!spriteService) {
+      throw new Error('SpriteService is not initialized');
+    }
+    return spriteService.importSprite(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SPRITES_DELETE, (_event, spriteId: string) => {
+    return spriteService?.deleteCustomSprite(spriteId) ?? false;
   });
 }
 

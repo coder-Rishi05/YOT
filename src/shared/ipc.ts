@@ -1,4 +1,5 @@
 import type { ShortcutConfig, YotConfig } from './config-schema';
+import type { ImportSpriteRequest, LoadedSpritePack } from './sprites';
 
 /**
  * Shared IPC contract exposed from preload to renderer via `window.yot`.
@@ -157,6 +158,9 @@ export interface YotApi {
   getSearchStats: () => Promise<FileSearchIndexStats>;
   statSearchFile: (fullPath: string) => Promise<FileSearchStatResult | null>;
   runSearchAction: (request: FileSearchActionRequest) => Promise<FileSearchActionResult>;
+  listSprites: () => Promise<LoadedSpritePack[]>;
+  importSprite: (request: ImportSpriteRequest) => Promise<LoadedSpritePack>;
+  deleteCustomSprite: (spriteId: string) => Promise<boolean>;
 }
 
 export const IPC_CHANNELS = {
@@ -185,4 +189,7 @@ export const IPC_CHANNELS = {
   SEARCH_STATS: 'search:stats',
   SEARCH_STAT_FILE: 'search:stat-file',
   SEARCH_ACTION: 'search:action',
+  SPRITES_LIST: 'sprites:list',
+  SPRITES_IMPORT: 'sprites:import',
+  SPRITES_DELETE: 'sprites:delete',
 } as const;

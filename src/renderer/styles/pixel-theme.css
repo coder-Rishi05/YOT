@@ -1,0 +1,209 @@
+/* Pixel-Art UI Mode (activated via `.app-shell.pixel-mode`) */
+.app-shell.pixel-mode {
+  --yot-pixel-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+}
+
+.app-shell.pixel-mode .tab-item,
+.app-shell.pixel-mode .topbar-btn,
+.app-shell.pixel-mode .new-tab-btn,
+.app-shell.pixel-mode .shell-menu-btn,
+.app-shell.pixel-mode .settings-modal,
+.app-shell.pixel-mode .fast-search-modal,
+.app-shell.pixel-mode .palette-modal,
+.app-shell.pixel-mode .terminal-search-bar,
+.app-shell.pixel-mode .theme-preset-card,
+.app-shell.pixel-mode .settings-row,
+.app-shell.pixel-mode .settings-toggle-row {
+  border-radius: 0;
+  box-shadow: var(--yot-pixel-shadow);
+}
+
+.app-shell.pixel-mode .titlebar,
+.app-shell.pixel-mode .tab-title,
+.app-shell.pixel-mode .topbar-btn,
+.app-shell.pixel-mode .settings-header h2,
+.app-shell.pixel-mode .theme-drawer-header h2,
+.app-shell.pixel-mode .settings-section-content h3 {
+  font-family: 'Silkscreen', 'VT323', monospace;
+  letter-spacing: 0.03em;
+}
+
+.app-shell.pixel-mode .tab-item.is-active {
+  box-shadow:
+    inset 0 2px 0 var(--yot-accent),
+    var(--yot-pixel-shadow);
+}
+
+.pixelated-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Non-blocking CRT Scanline & Vignette Overlay */
+.crt-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.crt-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, var(--yot-crt-opacity, 0.14)) 2px,
+    rgba(0, 0, 0, var(--yot-crt-opacity, 0.14)) 4px
+  );
+}
+
+.crt-vignette {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 48px rgba(0, 0, 0, 0.45),
+    inset 0 0 8px rgba(51, 255, 102, 0.08);
+}
+
+/* Anime Companion Overlay */
+.anime-companion {
+  position: absolute;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 14, 20, 0.55);
+  backdrop-filter: blur(4px);
+  cursor: grab;
+  user-select: none;
+}
+
+.anime-companion:active {
+  cursor: grabbing;
+}
+
+.anime-companion.pos-bottom-right {
+  right: 18px;
+  bottom: 18px;
+}
+
+.anime-companion.pos-bottom-left {
+  left: 18px;
+  bottom: 18px;
+}
+
+.anime-companion.pos-top-right {
+  right: 18px;
+  top: 18px;
+}
+
+.companion-hide-btn {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--yot-text-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.anime-companion:hover .companion-hide-btn {
+  opacity: 0.9;
+}
+
+.companion-hide-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--yot-text);
+}
+
+.companion-caption {
+  font-size: 10px;
+  color: var(--yot-text-muted);
+  letter-spacing: 0.03em;
+}
+
+/* Sprite Picker & Importer in Settings */
+.sprite-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.sprite-card {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--yot-border);
+  border-radius: 8px;
+  background: var(--yot-bg);
+  overflow: hidden;
+}
+
+.sprite-card.is-selected {
+  border-color: var(--yot-accent);
+  background: var(--yot-surface-alt);
+}
+
+.sprite-card-select {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: none;
+  background: transparent;
+  color: var(--yot-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sprite-card-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sprite-card-meta strong {
+  font-size: 12px;
+}
+
+.sprite-card-meta small {
+  font-size: 10px;
+  color: var(--yot-text-muted);
+}
+
+.reaction-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--yot-text-muted);
+}
+
+.sprite-import-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--yot-border);
+  background: var(--yot-surface);
+  font-size: 11px;
+  color: var(--yot-text-muted);
+}

@@ -10,6 +10,8 @@ import type { ShortcutConfig } from '@shared/config-schema';
 import type { ShellProfile } from '@shared/ipc';
 import type { ThemeDefinition } from '@shared/themes';
 import { toXtermTheme } from '../store/theme-store';
+import { extractOsc133ExitCodes } from '@shared/shell-reactions';
+import type { SpriteAnimationName } from '@shared/sprites';
 import { matchAliasShortcut, matchUserShortcut } from '../utils/shortcuts';
 import { matchTabShortcut } from '../utils/tab-shortcuts';
 
@@ -30,6 +32,7 @@ export interface TerminalPaneProps {
   onRestart: (tabId: string) => void;
   onLaunchShortcut: (shortcut: ShortcutConfig) => void;
   onOpenFastSearch: (initialQuery?: string) => void;
+  onCompanionReaction: (reaction: SpriteAnimationName) => void;
 }
 
 export function TerminalPane({
@@ -49,6 +52,7 @@ export function TerminalPane({
   onRestart,
   onLaunchShortcut,
   onOpenFastSearch,
+  onCompanionReaction,
 }: TerminalPaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -78,6 +82,7 @@ export function TerminalPane({
     onTitleChange,
     onLaunchShortcut,
     onOpenFastSearch,
+    onCompanionReaction,
   });
 
   useEffect(() => {
@@ -92,6 +97,7 @@ export function TerminalPane({
       onTitleChange,
       onLaunchShortcut,
       onOpenFastSearch,
+      onCompanionReaction,
     };
   }, [
     onSearchOpenChange,
@@ -100,6 +106,7 @@ export function TerminalPane({
     onTitleChange,
     onLaunchShortcut,
     onOpenFastSearch,
+    onCompanionReaction,
   ]);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -243,8 +250,10 @@ export function TerminalPane({
         lineBufferRef.current = '';
       } else if (data.length === 1 && data >= ' ') {
         lineBufferRef.current += data;
+        callbacksRef.current.onCompanionReaction('typing');
       } else if (data.length > 1 && !data.startsWith('\x1b')) {
         lineBufferRef.current += data;
+        callbacksRef.current.onCompanionReaction('typing');
       }
 
       window.yot.writePty(tabId, data);
@@ -263,6 +272,11 @@ export function TerminalPane({
 
     const offPtyData = window.yot.onPtyData((event) => {
       if (event.tabId === tabId && !disposed) {
+        const exitCodes = extractOsc133ExitCodes(event.data);
+        if (exitCodes.length > 0) {
+          const lastCode = exitCodes[exitCodes.length - 1];
+          callbacksRef.current.onCompanionReaction(lastCode === 0 ? 'success' : 'error');
+        }
         terminal.write(event.data);
       }
     });
@@ -270,6 +284,7 @@ export function TerminalPane({
     const offPtyExit = window.yot.onPtyExit((event) => {
       if (event.tabId === tabId && !disposed) {
         setExitState({ exitCode: event.exitCode });
+        callbacksRef.current.onCompanionReaction(event.exitCode === 0 ? 'success' : 'error');
         callbacksRef.current.onShellExit(tabId, event.exitCode);
       }
     });

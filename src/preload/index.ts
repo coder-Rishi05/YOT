@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { YotConfig } from '../shared/config-schema';
+import type { ImportSpriteRequest, LoadedSpritePack } from '../shared/sprites';
 import {
   IPC_CHANNELS,
   type AppInfo,
@@ -81,6 +82,11 @@ const api: YotApi = {
     ipcRenderer.invoke(IPC_CHANNELS.SEARCH_STAT_FILE, fullPath),
   runSearchAction: (request: FileSearchActionRequest): Promise<FileSearchActionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.SEARCH_ACTION, request),
+  listSprites: (): Promise<LoadedSpritePack[]> => ipcRenderer.invoke(IPC_CHANNELS.SPRITES_LIST),
+  importSprite: (request: ImportSpriteRequest): Promise<LoadedSpritePack> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SPRITES_IMPORT, request),
+  deleteCustomSprite: (spriteId: string): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.SPRITES_DELETE, spriteId),
 };
 
 contextBridge.exposeInMainWorld('yot', api);
