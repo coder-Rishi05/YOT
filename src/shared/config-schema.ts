@@ -48,6 +48,15 @@ export const CustomThemeSchema = z.object({
   lineHeight: z.number().min(1).max(2),
   cursorStyle: z.enum(['block', 'underline', 'bar']),
   cursorBlink: z.boolean(),
+  pixelMode: z.boolean().optional(),
+  crtEffect: z
+    .object({
+      enabled: z.boolean(),
+      scanlineOpacity: z.number().min(0).max(0.5).optional(),
+      vignette: z.boolean().optional(),
+    })
+    .optional(),
+  recommendedCharacterId: z.string().min(1).optional(),
 });
 
 const ThemeOverridePatchSchema = z

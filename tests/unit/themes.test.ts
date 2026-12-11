@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_THEMES, DEFAULT_THEME_ID } from '../../src/shared/themes';
-import { createThemeStore, resolveActiveTheme } from '../../src/renderer/store/theme-store';
+import { DEFAULT_CONFIG } from '../../src/shared/config-schema';
+import { BUILTIN_THEMES, DEFAULT_THEME_ID, getBuiltinThemeById } from '../../src/shared/themes';
+import {
+  applyThemePresetToConfig,
+  createThemeStore,
+  resolveActiveTheme,
+} from '../../src/renderer/store/theme-store';
 
 describe('built-in themes', () => {
-  it('provides at least 7 distinct built-in themes including Hacker Green and Dark Black', () => {
-    expect(BUILTIN_THEMES.length).toBeGreaterThanOrEqual(7);
+  it('provides at least 8 distinct built-in themes including Hacker Green, Dark Black, and Pixelerated', () => {
+    expect(BUILTIN_THEMES.length).toBeGreaterThanOrEqual(8);
     const ids = BUILTIN_THEMES.map((t) => t.id);
     expect(new Set(ids).size).toBe(BUILTIN_THEMES.length);
     expect(ids).toContain('hacker-green');
     expect(ids).toContain('dark-black');
+    expect(ids).toContain('pixelerated');
 
     for (const theme of BUILTIN_THEMES) {
       expect(theme.opacity).toBeGreaterThanOrEqual(0.3);
@@ -18,6 +24,27 @@ describe('built-in themes', () => {
       expect(theme.terminal.background).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(theme.terminal.foreground).toMatch(/^#[0-9a-fA-F]{6}$/);
     }
+  });
+
+  it('activates pixel font, pixel UI mode, CRT, and corner character when applying Pixelerated preset', () => {
+    const pix = getBuiltinThemeById('pixelerated');
+    expect(pix).toBeDefined();
+    const disabledCfg = {
+      ...DEFAULT_CONFIG,
+      companion: { ...DEFAULT_CONFIG.companion, enabled: false },
+    };
+    const next = applyThemePresetToConfig(disabledCfg, pix!);
+    expect(next.appearance.theme).toBe('pixelerated');
+    expect(next.appearance.fontFamily).toContain('VT323');
+    expect(next.appearance.pixelMode).toBe(true);
+    expect(next.appearance.crtEffect.enabled).toBe(true);
+    expect(next.companion.enabled).toBe(true);
+
+    const standard = getBuiltinThemeById('hacker-green')!;
+    const reverted = applyThemePresetToConfig(next, standard);
+    expect(reverted.appearance.theme).toBe('hacker-green');
+    expect(reverted.appearance.pixelMode).toBe(false);
+    expect(reverted.appearance.crtEffect.enabled).toBe(false);
   });
 });
 

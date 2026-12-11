@@ -9,7 +9,7 @@ import {
   type ThemeTerminalPalette,
 } from '@shared/themes';
 import { useConfigStore } from '../store/config-store';
-import { getAllThemes } from '../store/theme-store';
+import { applyThemePresetToConfig, getAllThemes } from '../store/theme-store';
 
 export interface ThemeEditorDrawerProps {
   open: boolean;
@@ -80,24 +80,7 @@ export function ThemeEditorDrawer({ open, resolvedTheme, onClose }: ThemeEditorD
       customThemes.find((t) => t.id === themeId) ??
       getBuiltinThemeById(themeId) ??
       BUILTIN_THEMES[0];
-    void updateConfig((prev) => ({
-      ...prev,
-      window: {
-        ...prev.window,
-        opacity: target.opacity,
-        blur: target.blur,
-      },
-      appearance: {
-        ...prev.appearance,
-        theme: themeId,
-        fontFamily: target.fontFamily,
-        fontSize: target.fontSize,
-        lineHeight: target.lineHeight,
-        cursorStyle: target.cursorStyle,
-        cursorBlink: target.cursorBlink,
-        customOverrides: {},
-      },
-    }));
+    void updateConfig((prev) => applyThemePresetToConfig(prev, target));
   };
 
   const patchColorOverrides = (patch: ThemeOverridePatch) => {

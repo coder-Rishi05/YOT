@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, FileSearch, Palette, Plus, Search, Settings, X, Zap } from 'lucide-react';
+import {
+  ChevronDown,
+  FileSearch,
+  Gamepad2,
+  Palette,
+  Plus,
+  Search,
+  Settings,
+  X,
+  Zap,
+} from 'lucide-react';
 import type { ShellProfile, WindowState } from '@shared/ipc';
 import type { TabItem } from '../store/tabs-store';
 
@@ -19,6 +29,8 @@ export interface TitleBarProps {
   onToggleSearch: () => void;
   onToggleThemeEditor: () => void;
   themeEditorOpen: boolean;
+  onTogglePixelerated: () => void;
+  pixeleratedActive: boolean;
   onOpenSettings: () => void;
   onOpenShortcuts: () => void;
   onOpenFastSearch: () => void;
@@ -40,6 +52,8 @@ export function TitleBar({
   onToggleSearch,
   onToggleThemeEditor,
   themeEditorOpen,
+  onTogglePixelerated,
+  pixeleratedActive,
   onOpenSettings,
   onOpenShortcuts,
   onOpenFastSearch,
@@ -319,6 +333,16 @@ export function TitleBar({
         >
           <Zap size={13} strokeWidth={2.2} />
           <span>Launch</span>
+        </button>
+        <button
+          type="button"
+          className={`topbar-btn ${pixeleratedActive ? 'is-active' : ''}`}
+          data-testid="btn-pixelerated-mode"
+          title="Toggle Pixelerated Mode (Pixel Fonts, Graphics & Character)"
+          aria-label="Pixelerated Mode"
+          onClick={onTogglePixelerated}
+        >
+          <Gamepad2 size={13} strokeWidth={2.2} />
         </button>
         <button
           type="button"

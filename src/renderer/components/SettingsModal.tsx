@@ -17,7 +17,7 @@ import { getShellIntegrationSnippet } from '@shared/shell-reactions';
 import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
 import { BUILTIN_THEMES, type CursorStyle } from '@shared/themes';
 import { useConfigStore, type SettingsTab } from '../store/config-store';
-import { getAllThemes } from '../store/theme-store';
+import { applyThemePresetToConfig, getAllThemes } from '../store/theme-store';
 import { formatKeyEventCombo } from '../utils/shortcuts';
 import { SpritePreviewCanvas } from './SpritePreviewCanvas';
 
@@ -271,7 +271,7 @@ export function SettingsModal({
                   />
                 </label>
 
-                <label className="settings-toggle-row">
+                <div className="settings-toggle-row">
                   <div>
                     <strong>Check for Updates</strong>
                     <p>
@@ -283,6 +283,7 @@ export function SettingsModal({
                     <button
                       type="button"
                       className="topbar-btn"
+                      data-testid="btn-check-updates"
                       onClick={() =>
                         void window.yot.checkForUpdates().then((res) => setUpdateCheckStatus(res))
                       }
@@ -291,6 +292,7 @@ export function SettingsModal({
                     </button>
                     <input
                       type="checkbox"
+                      aria-label="Check for Updates"
                       checked={config.general.checkUpdates}
                       onChange={(e) =>
                         void updateConfig((prev) => ({
@@ -300,7 +302,7 @@ export function SettingsModal({
                       }
                     />
                   </div>
-                </label>
+                </div>
 
                 <div className="config-path-box">
                   <span>Config File Location</span>
@@ -338,24 +340,7 @@ export function SettingsModal({
                     onChange={(e) => {
                       const themeId = e.target.value;
                       const chosen = allThemes.find((t) => t.id === themeId) ?? BUILTIN_THEMES[0];
-                      void updateConfig((prev) => ({
-                        ...prev,
-                        window: {
-                          ...prev.window,
-                          opacity: chosen.opacity,
-                          blur: chosen.blur,
-                        },
-                        appearance: {
-                          ...prev.appearance,
-                          theme: themeId,
-                          fontFamily: chosen.fontFamily,
-                          fontSize: chosen.fontSize,
-                          lineHeight: chosen.lineHeight,
-                          cursorStyle: chosen.cursorStyle,
-                          cursorBlink: chosen.cursorBlink,
-                          customOverrides: {},
-                        },
-                      }));
+                      void updateConfig((prev) => applyThemePresetToConfig(prev, chosen));
                     }}
                   >
                     {allThemes.map((t) => (
@@ -966,6 +951,29 @@ export function SettingsModal({
                       void updateConfig((prev) => ({
                         ...prev,
                         companion: { ...prev.companion, scale: Number(e.target.value) },
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="settings-row">
+                  <div>
+                    <strong>
+                      Companion Opacity ({Math.round(config.companion.opacity * 100)}%)
+                    </strong>
+                    <p>Adjust transparency of the corner character sprite</p>
+                  </div>
+                  <input
+                    type="range"
+                    aria-label="Companion Opacity"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={config.companion.opacity}
+                    onChange={(e) =>
+                      void updateConfig((prev) => ({
+                        ...prev,
+                        companion: { ...prev.companion, opacity: Number(e.target.value) },
                       }))
                     }
                   />

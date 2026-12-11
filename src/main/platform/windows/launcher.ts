@@ -83,6 +83,11 @@ export const windowsLauncher: PlatformLauncher = {
       }
 
       const [exe, ...args] = tokens;
+      const isExplicitPath = exe.includes('\\') || exe.includes('/') || /^[a-zA-Z]:/.test(exe);
+      if (isExplicitPath && !existsSync(exe)) {
+        return { ok: false, error: `Target not found: ${exe}` };
+      }
+
       if (existsSync(exe) && exe.toLowerCase().endsWith('.exe')) {
         await spawnDetachedWindows(exe, args);
       } else {

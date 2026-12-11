@@ -29,6 +29,51 @@ export function getAllThemes(customThemes: ThemeDefinition[]): ThemeDefinition[]
   return [...BUILTIN_THEMES, ...customThemes];
 }
 
+export function applyThemePresetToConfig(prev: YotConfig, chosen: ThemeDefinition): YotConfig {
+  const wasPixelerated = prev.appearance.theme === 'pixelerated';
+  const nextPixelMode = chosen.pixelMode ?? (wasPixelerated ? false : prev.appearance.pixelMode);
+  const nextCrtEffect = chosen.crtEffect
+    ? {
+        enabled: chosen.crtEffect.enabled,
+        scanlineOpacity:
+          chosen.crtEffect.scanlineOpacity ?? prev.appearance.crtEffect.scanlineOpacity,
+        vignette: chosen.crtEffect.vignette ?? prev.appearance.crtEffect.vignette,
+      }
+    : wasPixelerated
+      ? { ...prev.appearance.crtEffect, enabled: false }
+      : prev.appearance.crtEffect;
+
+  const nextCompanion = chosen.pixelMode
+    ? {
+        ...prev.companion,
+        enabled: true,
+        characterId: prev.companion.characterId || chosen.recommendedCharacterId || 'retro-bot',
+      }
+    : prev.companion;
+
+  return {
+    ...prev,
+    window: {
+      ...prev.window,
+      opacity: chosen.opacity,
+      blur: chosen.blur,
+    },
+    appearance: {
+      ...prev.appearance,
+      theme: chosen.id,
+      fontFamily: chosen.fontFamily,
+      fontSize: chosen.fontSize,
+      lineHeight: chosen.lineHeight,
+      cursorStyle: chosen.cursorStyle,
+      cursorBlink: chosen.cursorBlink,
+      pixelMode: nextPixelMode,
+      crtEffect: nextCrtEffect,
+      customOverrides: {},
+    },
+    companion: nextCompanion,
+  };
+}
+
 export function resolveActiveTheme(
   activeThemeId: string,
   customThemes: ThemeDefinition[],

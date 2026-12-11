@@ -36,8 +36,8 @@ test('switches built-in themes live and saves a custom theme without restarting 
     const drawer = window.getByTestId('theme-editor-drawer');
     await expect(drawer).toBeVisible();
 
-    // Verify all 7 built-in presets exist
-    await expect(drawer.locator('.theme-preset-card')).toHaveCount(7);
+    // Verify all 8 built-in presets exist (including Pixelerated)
+    await expect(drawer.locator('.theme-preset-card')).toHaveCount(8);
 
     // Switch to Tokyo Neon
     await window.getByTestId('theme-preset-tokyo-neon').locator('button').first().click();
@@ -54,15 +54,22 @@ test('switches built-in themes live and saves a custom theme without restarting 
     await window.getByTestId('btn-save-custom-theme').click();
 
     await expect(shell).toHaveAttribute('data-theme-id', 'custom-midnight-yot');
-    await expect(drawer.locator('.theme-preset-card')).toHaveCount(8);
+    await expect(drawer.locator('.theme-preset-card')).toHaveCount(9);
+
+    // Close drawer via its close button, then toggle Pixelerated mode via titlebar button
+    await window.getByTestId('btn-close-themes').click();
+    await expect(drawer).toBeHidden();
+
+    await window.getByTestId('btn-pixelerated-mode').click();
+    await expect(shell).toHaveAttribute('data-theme-id', 'pixelerated');
+    await expect(shell).toHaveAttribute('data-pixel-mode', 'true');
+    await expect(window.getByTestId('crt-overlay')).toBeVisible();
+    await expect(window.getByTestId('anime-companion')).toBeVisible();
 
     // Active tab remained running the entire time without restart
     await expect(
       window.locator('.tab-item.is-active .tab-status-dot.status-running'),
     ).toBeVisible();
-
-    await window.getByTestId('btn-close-themes').click();
-    await expect(drawer).toBeHidden();
   } finally {
     await electronApp.close();
     rmSync(configDir, { recursive: true, force: true });

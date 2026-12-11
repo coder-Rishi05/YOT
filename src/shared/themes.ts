@@ -5,6 +5,7 @@ import tokyoNeon from '../../assets/themes/tokyo-neon.json';
 import sakuraPixel from '../../assets/themes/sakura-pixel.json';
 import gameboyPocket from '../../assets/themes/gameboy-pocket.json';
 import nordicFrost from '../../assets/themes/nordic-frost.json';
+import pixelerated from '../../assets/themes/pixelerated.json';
 
 export type CursorStyle = 'block' | 'underline' | 'bar';
 
@@ -54,6 +55,13 @@ export interface ThemeDefinition {
   lineHeight: number;
   cursorStyle: CursorStyle;
   cursorBlink: boolean;
+  pixelMode?: boolean;
+  crtEffect?: {
+    enabled: boolean;
+    scanlineOpacity?: number;
+    vignette?: boolean;
+  };
+  recommendedCharacterId?: string;
 }
 
 export interface ThemeOverridePatch {
@@ -76,6 +84,7 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   sakuraPixel as ThemeDefinition,
   gameboyPocket as ThemeDefinition,
   nordicFrost as ThemeDefinition,
+  pixelerated as ThemeDefinition,
 ];
 
 export const DEFAULT_THEME_ID = 'hacker-green';

@@ -1,0 +1,50 @@
+{
+  "id": "pixelerated",
+  "name": "Pixelerated",
+  "ui": {
+    "bg": "#090b14",
+    "surface": "#121629",
+    "surfaceAlt": "#1a203b",
+    "border": "#364478",
+    "text": "#edf2ff",
+    "textMuted": "#8d9bd1",
+    "accent": "#3dff9e"
+  },
+  "terminal": {
+    "foreground": "#e8f1ff",
+    "background": "#090b14",
+    "cursor": "#3dff9e",
+    "cursorAccent": "#090b14",
+    "selectionBackground": "rgba(61, 255, 158, 0.28)",
+    "black": "#14182b",
+    "red": "#ff4d6d",
+    "green": "#3dff9e",
+    "yellow": "#ffe066",
+    "blue": "#5c8dff",
+    "magenta": "#ff4ecb",
+    "cyan": "#5cf2ff",
+    "white": "#dbe6ff",
+    "brightBlack": "#526099",
+    "brightRed": "#ff7a93",
+    "brightGreen": "#7affbe",
+    "brightYellow": "#ffeb99",
+    "brightBlue": "#8cb0ff",
+    "brightMagenta": "#ff85dc",
+    "brightCyan": "#8ff6ff",
+    "brightWhite": "#ffffff"
+  },
+  "opacity": 0.97,
+  "blur": false,
+  "fontFamily": "\"VT323\", \"Silkscreen\", \"Press Start 2P\", monospace",
+  "fontSize": 18,
+  "lineHeight": 1.15,
+  "cursorStyle": "block",
+  "cursorBlink": true,
+  "pixelMode": true,
+  "crtEffect": {
+    "enabled": true,
+    "scanlineOpacity": 0.14,
+    "vignette": true
+  },
+  "recommendedCharacterId": "retro-bot"
+}

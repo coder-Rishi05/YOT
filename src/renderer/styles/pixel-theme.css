@@ -23,9 +23,47 @@
 .app-shell.pixel-mode .topbar-btn,
 .app-shell.pixel-mode .settings-header h2,
 .app-shell.pixel-mode .theme-drawer-header h2,
-.app-shell.pixel-mode .settings-section-content h3 {
+.app-shell.pixel-mode .settings-section-content h3,
+.app-shell.pixel-mode .companion-caption {
   font-family: 'Silkscreen', 'VT323', monospace;
   letter-spacing: 0.03em;
+}
+
+.app-shell.pixel-mode .traffic-light {
+  border-radius: 0;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
+}
+
+.app-shell.pixel-mode .terminal-host {
+  box-shadow:
+    inset 0 0 0 2px var(--yot-border),
+    inset 0 0 0 4px rgba(0, 0, 0, 0.45);
+}
+
+.app-shell.pixel-mode .anime-companion {
+  border-radius: 0;
+  border: 2px solid var(--yot-accent);
+  background: var(--yot-surface);
+  backdrop-filter: none;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.88);
+}
+
+.app-shell.pixel-mode .sprite-card,
+.app-shell.pixel-mode .shortcut-add-btn,
+.app-shell.pixel-mode .config-error-toast,
+.app-shell.pixel-mode .terminal-exit-banner {
+  border-radius: 0;
+  box-shadow: var(--yot-pixel-shadow);
+}
+
+.app-shell.pixel-mode .xterm-viewport::-webkit-scrollbar {
+  width: 10px;
+}
+
+.app-shell.pixel-mode .xterm-viewport::-webkit-scrollbar-thumb {
+  border-radius: 0;
+  background: var(--yot-border);
+  border: 2px solid var(--yot-terminal-bg);
 }
 
 .app-shell.pixel-mode .tab-item.is-active {

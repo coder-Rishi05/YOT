@@ -3,6 +3,7 @@ import { AlertTriangle, Download, X } from 'lucide-react';
 import type { ShortcutConfig } from '@shared/config-schema';
 import type { UpdateStatusPayload, WindowState } from '@shared/ipc';
 import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
+import { BUILTIN_THEMES, getBuiltinThemeById } from '@shared/themes';
 import { AnimeCompanion } from './components/AnimeCompanion';
 import { CrtOverlay } from './components/CrtOverlay';
 import { TerminalPane } from './components/TerminalPane';
@@ -22,7 +23,12 @@ const ThemeEditorDrawer = lazy(() =>
 );
 import { useConfigStore } from './store/config-store';
 import { useTabsStore } from './store/tabs-store';
-import { applyThemeCssVars, resolveThemeFromConfig, useThemeStore } from './store/theme-store';
+import {
+  applyThemeCssVars,
+  applyThemePresetToConfig,
+  resolveThemeFromConfig,
+  useThemeStore,
+} from './store/theme-store';
 import { matchUserShortcut } from './utils/shortcuts';
 import { matchTabShortcut } from './utils/tab-shortcuts';
 
@@ -338,6 +344,13 @@ export function App() {
         }}
         onToggleThemeEditor={toggleEditor}
         themeEditorOpen={editorOpen}
+        pixeleratedActive={config.appearance.theme === 'pixelerated'}
+        onTogglePixelerated={() => {
+          const targetId =
+            config.appearance.theme === 'pixelerated' ? BUILTIN_THEMES[0].id : 'pixelerated';
+          const targetTheme = getBuiltinThemeById(targetId) ?? BUILTIN_THEMES[0];
+          void updateConfig((prev) => applyThemePresetToConfig(prev, targetTheme));
+        }}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcuts={() => setPaletteOpen((open) => !open)}
         onOpenFastSearch={() => {
