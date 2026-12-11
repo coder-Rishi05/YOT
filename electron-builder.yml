@@ -1,0 +1,61 @@
+appId: dev.yot.terminal
+productName: Yot
+copyright: Copyright © 2026 Yot Contributors
+
+directories:
+  output: release
+  buildResources: packaging
+
+files:
+  - out/**/*
+  - assets/**/*
+  - package.json
+
+asar: true
+npmRebuild: false
+asarUnpack:
+  - node_modules/node-pty/**
+  - node_modules/@vscode/ripgrep/**
+
+win:
+  icon: assets/icons/icon.ico
+  executableName: Yot
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Yot
+  include: packaging/installer.nsh
+
+linux:
+  icon: assets/icons
+  executableName: yot
+  category: System;TerminalEmulator;
+  maintainer: Yot Contributors
+  synopsis: Fast, pixel-art terminal emulator for Windows and Linux
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  desktop:
+    entry:
+      Name: Yot
+      Comment: Fast, pixel-art terminal emulator
+      StartupWMClass: Yot
+      Keywords: terminal;shell;console;
+
+publish:
+  provider: github

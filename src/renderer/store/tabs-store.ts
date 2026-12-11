@@ -24,7 +24,7 @@ export interface TabsStoreState {
   defaultShellId: string | undefined;
 
   setShells: (shells: ShellProfile[]) => void;
-  createTab: (shellId?: string) => string;
+  createTab: (shellId?: string, cwd?: string) => string;
   closeTab: (tabId: string) => number;
   setActiveTab: (tabId: string) => void;
   cycleTab: (direction: 1 | -1) => void;
@@ -63,7 +63,7 @@ export function createTabsStore() {
       }));
     },
 
-    createTab: (shellId) => {
+    createTab: (shellId, cwd) => {
       const state = get();
       const targetShellId = shellId ?? state.defaultShellId ?? state.shells[0]?.id;
       const profile = state.shells.find((s) => s.id === targetShellId) ?? null;
@@ -74,7 +74,7 @@ export function createTabsStore() {
         customTitle: null,
         shellProfile: profile,
         shellId: targetShellId,
-        cwd: '',
+        cwd: cwd ?? '',
         exitCode: null,
         status: 'starting',
         searchOpen: false,

@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ShortcutConfig } from '@shared/config-schema';
-import type { InstalledAppEntry, ShellProfile } from '@shared/ipc';
+import type { InstalledAppEntry, ShellProfile, UpdateStatusPayload } from '@shared/ipc';
 import { getShellIntegrationSnippet } from '@shared/shell-reactions';
 import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
 import { BUILTIN_THEMES, type CursorStyle } from '@shared/themes';
@@ -65,6 +65,7 @@ export function SettingsModal({
   );
   const [spriteError, setSpriteError] = useState<string | null>(null);
   const [copiedHook, setCopiedHook] = useState(false);
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<UpdateStatusPayload | null>(null);
 
   useEffect(() => {
     if (!open || activeSection !== 'shortcuts' || installedApps.length > 0) return;
@@ -273,18 +274,32 @@ export function SettingsModal({
                 <label className="settings-toggle-row">
                   <div>
                     <strong>Check for Updates</strong>
-                    <p>Notify when a newer Yot release is available</p>
+                    <p>
+                      Notify when a newer Yot release is available
+                      {updateCheckStatus?.message ? ` — ${updateCheckStatus.message}` : ''}
+                    </p>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={config.general.checkUpdates}
-                    onChange={(e) =>
-                      void updateConfig((prev) => ({
-                        ...prev,
-                        general: { ...prev.general, checkUpdates: e.target.checked },
-                      }))
-                    }
-                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="topbar-btn"
+                      onClick={() =>
+                        void window.yot.checkForUpdates().then((res) => setUpdateCheckStatus(res))
+                      }
+                    >
+                      Check Now
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={config.general.checkUpdates}
+                      onChange={(e) =>
+                        void updateConfig((prev) => ({
+                          ...prev,
+                          general: { ...prev.general, checkUpdates: e.target.checked },
+                        }))
+                      }
+                    />
+                  </div>
                 </label>
 
                 <div className="config-path-box">

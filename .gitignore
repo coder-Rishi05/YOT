@@ -6,6 +6,7 @@ plan.md
 # Build outputs
 out/
 dist/
+release/
 build/
 .vite/
 

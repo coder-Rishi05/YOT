@@ -99,7 +99,7 @@ function computeCharMask(lower: string): number {
   for (let i = 0; i < lower.length; i += 1) {
     mask |= 1 << (lower.charCodeAt(i) & 31);
   }
-  return mask >>> 0;
+  return mask | 0;
 }
 
 function isSubsequence(haystack: string, needle: string): boolean {
@@ -220,8 +220,8 @@ export class FileSearchIndex {
   private entries: IndexedFileEntry[] = [];
   private namesLower: string[] = [];
   private pathsLower: string[] = [];
-  private nameMasks: Uint32Array = new Uint32Array(0);
-  private pathMasks: Uint32Array = new Uint32Array(0);
+  private nameMasks: Int32Array = new Int32Array(0);
+  private pathMasks: Int32Array = new Int32Array(0);
   private nameSnapshot: SnapshotKey<IndexedFileEntry> | null = null;
   private stats: FileSearchIndexStats = {
     indexedFiles: 0,
@@ -239,8 +239,8 @@ export class FileSearchIndex {
     const count = entries.length;
     const namesLower = new Array<string>(count);
     const pathsLower = new Array<string>(count);
-    const nameMasks = new Uint32Array(count);
-    const pathMasks = new Uint32Array(count);
+    const nameMasks = new Int32Array(count);
+    const pathMasks = new Int32Array(count);
 
     for (let i = 0; i < count; i += 1) {
       const nl = entries[i].fileName.toLowerCase();

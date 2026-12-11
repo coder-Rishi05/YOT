@@ -56,7 +56,7 @@ src/
 
 1. `SearchService` schedules initial indexing `500 ms` after the first `pty:data` event (with a `2,500 ms` fallback), spawning `search-worker` (`node:worker_threads`).
 2. `scanFilesWithRipgrep()` runs `@vscode/ripgrep` (`rg --files`) over configured roots (`~` by default) while applying OS default exclusions and user `excludeGlobs`.
-3. `FileSearchIndex` precomputes `Uint32Array` character bitmasks alongside `fuzzysort` snapshots so 150k-entry fuzzy and path queries run in single-digit milliseconds without blocking the main or renderer threads.
+3. `FileSearchIndex` precomputes `Int32Array` character bitmasks alongside `fuzzysort` snapshots so 150k-entry fuzzy and path queries run in single-digit milliseconds without blocking the main or renderer threads.
 
 ### Config Hot-Reload & Platform Isolation
 

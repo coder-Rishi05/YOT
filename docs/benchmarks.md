@@ -68,7 +68,7 @@ Scanned 147 files in 76ms
    - Lazy-loads `FastSearchModal`, `SettingsModal`, `ShortcutPalette`, and `ThemeEditorDrawer` via `React.lazy` + `Suspense`.
    - Defers `listSprites()` by `120 ms` after mount and defers background file search indexing until `500 ms` after the first `pty:data` arrives (with a `2,500 ms` fallback if a shell emits no initial output).
 3. **150k-File Search Prefiltering (`src/main/search/search-engine.ts`):**
-   - Builds `Uint32Array` 32-bit character-presence bitmasks (`nameMasks`, `pathMasks`) once at index snapshot time and performs a single-pass bitmask + `indexOf`-based subsequence pre-filter before calling `fuzzysort.go`.
+   - Builds `Int32Array` 32-bit character-presence bitmasks (`nameMasks`, `pathMasks`) once at index snapshot time and performs a single-pass bitmask + `indexOf`-based subsequence pre-filter before calling `fuzzysort.go`.
 4. **Idle Companion & WebGL Resource Discipline (`src/renderer/components/AnimeCompanion.tsx`, `src/renderer/components/TerminalPane.tsx`):**
    - Caps sprite animation to the sprite sheet FPS (`8–12 fps`) and cancels `requestAnimationFrame` cleanly via `visibilitychange` when `document.visibilityState === 'hidden'`.
    - Attaches `@xterm/addon-webgl` only to the active tab and disposes it when switching tabs to avoid WebGL context exhaustion across many tabs.

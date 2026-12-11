@@ -18,6 +18,7 @@ import { matchTabShortcut } from '../utils/tab-shortcuts';
 export interface TerminalPaneProps {
   tabId: string;
   shellId?: string;
+  cwd?: string;
   theme: ThemeDefinition;
   scrollback: number;
   copyOnSelect: boolean;
@@ -38,6 +39,7 @@ export interface TerminalPaneProps {
 export function TerminalPane({
   tabId,
   shellId,
+  cwd,
   theme,
   scrollback,
   copyOnSelect,
@@ -317,6 +319,7 @@ export function TerminalPane({
       .spawnPty({
         tabId,
         shellId,
+        cwd: cwd || undefined,
         cols: terminal.cols,
         rows: terminal.rows,
       })
@@ -353,7 +356,7 @@ export function TerminalPane({
       searchAddonRef.current = null;
       void window.yot.killPty(tabId);
     };
-  }, [tabId, shellId, restartNonce]);
+  }, [tabId, shellId, cwd, restartNonce]);
 
   // Attach WebGL only for the active tab to prevent Chromium WebGL context exhaustion across 15+ tabs.
   useEffect(() => {

@@ -15,11 +15,13 @@ import {
   type WindowState,
 } from '../shared/ipc';
 import { ConfigService } from './config/config-service';
+import { CLI_HELP_TEXT, parseCliArgs } from './cli';
 import { getPlatformPaths, getPlatformWindow } from './platform';
 import { PtyManager } from './pty/pty-manager';
 import { SearchService } from './search/search-service';
 import { ShortcutRunner } from './shortcuts/shortcut-runner';
 import { SpriteService } from './sprites/sprite-service';
+import { UpdateService } from './updater/update-service';
 import { loadWindowBounds, saveWindowBounds, type WindowBoundsState } from './window/bounds';
 
 const WINDOW_CONSTRAINTS = {
@@ -35,6 +37,16 @@ let configService: ConfigService | null = null;
 let shortcutRunner: ShortcutRunner | null = null;
 let searchService: SearchService | null = null;
 let spriteService: SpriteService | null = null;
+let updateService: UpdateService | null = null;
+
+const cliArgs = parseCliArgs(process.argv, process.cwd(), app.isPackaged);
+if (cliArgs.help) {
+  console.log(CLI_HELP_TEXT);
+  app.exit(0);
+} else if (cliArgs.version) {
+  console.log(app.getVersion());
+  app.exit(0);
+}
 
 function resolveBuiltinSpritesDir(): string {
   const candidates = [
@@ -43,6 +55,16 @@ function resolveBuiltinSpritesDir(): string {
     join(process.resourcesPath, 'assets', 'sprites'),
   ];
   return candidates.find((dir) => existsSync(dir)) ?? candidates[0];
+}
+
+function resolveAppIconPath(): string | undefined {
+  const iconFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const candidates = [
+    join(app.getAppPath(), 'assets', 'icons', iconFile),
+    join(process.cwd(), 'assets', 'icons', iconFile),
+    join(process.resourcesPath, 'assets', 'icons', iconFile),
+  ];
+  return candidates.find((file) => existsSync(file));
 }
 
 const appBootStartMs = performance.now();
@@ -104,9 +126,11 @@ function createMainWindow(): BrowserWindow {
       );
 
   const windowOptions = platformWindow.getBrowserWindowOptions(initialBounds);
+  const iconPath = resolveAppIconPath();
 
   const win = new BrowserWindow({
     ...windowOptions,
+    ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -240,7 +264,11 @@ function registerIpcHandlers(): void {
   ptyManager.listShells();
   spriteService = new SpriteService(resolveBuiltinSpritesDir(), getPlatformPaths().getConfigDir());
   searchService = new SearchService(initialSnapshot.config.search, ptyManager);
+  updateService = new UpdateService((status) => {
+    sendToRenderer(IPC_CHANNELS.APP_UPDATE_STATUS, status);
+  });
   if (!process.argv.includes('--smoke-exit')) {
+    updateService.scheduleStartupCheck(initialSnapshot.config.general.checkUpdates);
     // Fallback if shell produces no initial output within 2.5s.
     setTimeout(() => {
       if (!initialIndexScheduled) {
@@ -256,6 +284,28 @@ function registerIpcHandlers(): void {
       version: app.getVersion(),
       platform: process.platform,
     };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_GET_LAUNCH_OPTIONS, () => {
+    return {
+      initialCwd: cliArgs.initialCwd,
+      openSearch: cliArgs.openSearch,
+    };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_CHECK_UPDATES, async () => {
+    if (!updateService) {
+      return { state: 'idle' as const };
+    }
+    return updateService.checkForUpdates(false);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_DOWNLOAD_UPDATE, async () => {
+    await updateService?.downloadUpdate();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_INSTALL_UPDATE, () => {
+    updateService?.quitAndInstall();
   });
 
   ipcMain.handle(IPC_CHANNELS.PTY_LIST_SHELLS, () => {
@@ -414,6 +464,7 @@ app.on('before-quit', () => {
   ptyManager?.disposeAll();
   void configService?.stopWatching();
   void searchService?.dispose();
+  updateService?.dispose();
 });
 
 app.on('window-all-closed', () => {

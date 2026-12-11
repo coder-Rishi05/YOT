@@ -55,6 +55,21 @@ describe('search-engine', () => {
     const result = index.query('FastFinder', 10);
     expect(result.matches[0]?.fullPath).toBe(join(root, 'src', 'components', 'FastFinder.tsx'));
     expect(result.matches[0]?.nameMatches.length).toBeGreaterThan(0);
+
+    // Ensure '_' (bit 31 in 32-bit char mask) matches cleanly without signed/unsigned bitmask mismatch.
+    writeFileSync(join(root, 'packaged_beacon_file.txt'), 'ok', 'utf8');
+    const scanWithUnderscore = await scanFilesWithRipgrep([root], {
+      excludeGlobs: ['**/node_modules/**'],
+      includeHidden: false,
+      maxFiles: 1000,
+    });
+    index.setEntries(scanWithUnderscore.entries, {
+      roots: [root],
+      lastScanMs: scanWithUnderscore.elapsedMs,
+      truncated: scanWithUnderscore.truncated,
+    });
+    const underscoreRes = index.query('packaged_beacon_file', 10);
+    expect(underscoreRes.matches[0]?.fileName).toBe('packaged_beacon_file.txt');
   });
 
   it('parses scoped folder queries when directory exists', () => {

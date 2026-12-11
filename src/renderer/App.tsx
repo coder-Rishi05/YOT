@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, Download, X } from 'lucide-react';
 import type { ShortcutConfig } from '@shared/config-schema';
-import type { WindowState } from '@shared/ipc';
+import type { UpdateStatusPayload, WindowState } from '@shared/ipc';
 import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
 import { AnimeCompanion } from './components/AnimeCompanion';
 import { CrtOverlay } from './components/CrtOverlay';
@@ -77,6 +77,8 @@ export function App() {
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [sprites, setSprites] = useState<LoadedSpritePack[]>([]);
   const [companionAnimation, setCompanionAnimation] = useState<SpriteAnimationName>('idle');
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusPayload | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
   const reactionTimerRef = useRef<number | null>(null);
 
   const loadSprites = useCallback(() => {
@@ -96,20 +98,32 @@ export function App() {
   useEffect(() => {
     let active = true;
 
-    void Promise.all([window.yot.getConfig(), window.yot.listShells()]).then(
-      ([snapshot, available]) => {
-        if (!active) return;
-        applySnapshot(snapshot);
-        setShells(available);
-        if (useTabsStore.getState().tabs.length === 0) {
-          const preferred =
-            snapshot.config.general.defaultShell !== 'auto'
-              ? snapshot.config.general.defaultShell
-              : available[0]?.id;
-          createTab(preferred);
-        }
-      },
-    );
+    void Promise.all([
+      window.yot.getConfig(),
+      window.yot.listShells(),
+      window.yot.getLaunchOptions(),
+    ]).then(([snapshot, available, launchOptions]) => {
+      if (!active) return;
+      applySnapshot(snapshot);
+      setShells(available);
+      if (useTabsStore.getState().tabs.length === 0) {
+        const preferred =
+          snapshot.config.general.defaultShell !== 'auto'
+            ? snapshot.config.general.defaultShell
+            : available[0]?.id;
+        createTab(preferred, launchOptions.initialCwd);
+      }
+      if (launchOptions.openSearch) {
+        setFastSearchOpen(true);
+      }
+    });
+
+    const offUpdateStatus = window.yot.onUpdateStatus((status) => {
+      if (active) {
+        setUpdateStatus(status);
+        setUpdateDismissed(false);
+      }
+    });
 
     const spriteTimer = window.setTimeout(() => {
       if (active) {
@@ -140,6 +154,7 @@ export function App() {
       window.clearTimeout(spriteTimer);
       offConfig();
       offWindowState();
+      offUpdateStatus();
       if (reactionTimerRef.current !== null) {
         window.clearTimeout(reactionTimerRef.current);
       }
@@ -337,6 +352,7 @@ export function App() {
             key={tab.id}
             tabId={tab.id}
             shellId={tab.shellId}
+            cwd={tab.cwd}
             theme={resolvedTheme}
             scrollback={config.general.scrollback}
             copyOnSelect={config.general.copyOnSelect}
@@ -430,6 +446,52 @@ export function App() {
             </button>
           </div>
         )}
+
+        {!updateDismissed &&
+          updateStatus &&
+          (updateStatus.state === 'available' ||
+            updateStatus.state === 'downloading' ||
+            updateStatus.state === 'downloaded') && (
+            <div className="config-error-toast" data-testid="update-toast" role="status">
+              <Download size={16} className="toast-icon" />
+              <div className="toast-copy">
+                <strong>
+                  {updateStatus.state === 'downloaded'
+                    ? `Yot v${updateStatus.version ?? ''} ready to install`
+                    : updateStatus.state === 'downloading'
+                      ? `Downloading update (${updateStatus.progress ?? 0}%)`
+                      : `Update available: Yot v${updateStatus.version ?? ''}`}
+                </strong>
+                <span>{updateStatus.message ?? 'A newer release is available on GitHub.'}</span>
+              </div>
+              {updateStatus.state === 'available' && (
+                <button
+                  type="button"
+                  className="toast-action-btn"
+                  onClick={() => void window.yot.downloadUpdate()}
+                >
+                  Download
+                </button>
+              )}
+              {updateStatus.state === 'downloaded' && (
+                <button
+                  type="button"
+                  className="toast-action-btn"
+                  onClick={() => void window.yot.installUpdate()}
+                >
+                  Restart &amp; Install
+                </button>
+              )}
+              <button
+                type="button"
+                className="drawer-icon-btn"
+                aria-label="Dismiss update notification"
+                onClick={() => setUpdateDismissed(true)}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
       </main>
 
       <Suspense fallback={null}>

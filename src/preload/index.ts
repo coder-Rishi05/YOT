@@ -12,6 +12,7 @@ import {
   type FileSearchQueryResponse,
   type FileSearchStatResult,
   type InstalledAppEntry,
+  type LaunchOptions,
   type LaunchShortcutRequest,
   type LaunchShortcutResult,
   type PtyDataEvent,
@@ -19,6 +20,7 @@ import {
   type PtySpawnOptions,
   type PtySpawnResult,
   type ShellProfile,
+  type UpdateStatusPayload,
   type WindowAppearanceOptions,
   type WindowState,
   type YotApi,
@@ -26,6 +28,18 @@ import {
 
 const api: YotApi = {
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_INFO),
+  getLaunchOptions: (): Promise<LaunchOptions> =>
+    ipcRenderer.invoke(IPC_CHANNELS.APP_GET_LAUNCH_OPTIONS),
+  checkForUpdates: (): Promise<UpdateStatusPayload> =>
+    ipcRenderer.invoke(IPC_CHANNELS.APP_CHECK_UPDATES),
+  downloadUpdate: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.APP_DOWNLOAD_UPDATE),
+  installUpdate: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.APP_INSTALL_UPDATE),
+  onUpdateStatus: (listener: (status: UpdateStatusPayload) => void): (() => void) => {
+    const handler = (_ipcEvent: IpcRendererEvent, payload: UpdateStatusPayload) =>
+      listener(payload);
+    ipcRenderer.on(IPC_CHANNELS.APP_UPDATE_STATUS, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.APP_UPDATE_STATUS, handler);
+  },
   listShells: (): Promise<ShellProfile[]> => ipcRenderer.invoke(IPC_CHANNELS.PTY_LIST_SHELLS),
   spawnPty: (options: PtySpawnOptions): Promise<PtySpawnResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.PTY_SPAWN, options),

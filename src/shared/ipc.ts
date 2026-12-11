@@ -11,6 +11,21 @@ export interface AppInfo {
   platform: string;
 }
 
+export interface LaunchOptions {
+  initialCwd?: string;
+  openSearch: boolean;
+}
+
+export type UpdateStatusState =
+  'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
+
+export interface UpdateStatusPayload {
+  state: UpdateStatusState;
+  version?: string;
+  progress?: number;
+  message?: string;
+}
+
 export interface ShellProfile {
   id: string;
   label: string;
@@ -134,6 +149,11 @@ export interface FileSearchStatResult {
 
 export interface YotApi {
   getAppInfo: () => Promise<AppInfo>;
+  getLaunchOptions: () => Promise<LaunchOptions>;
+  checkForUpdates: () => Promise<UpdateStatusPayload>;
+  downloadUpdate: () => Promise<void>;
+  installUpdate: () => Promise<void>;
+  onUpdateStatus: (listener: (status: UpdateStatusPayload) => void) => () => void;
   listShells: () => Promise<ShellProfile[]>;
   spawnPty: (options: PtySpawnOptions) => Promise<PtySpawnResult>;
   writePty: (tabId: string, data: string) => void;
@@ -166,6 +186,11 @@ export interface YotApi {
 
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
+  APP_GET_LAUNCH_OPTIONS: 'app:get-launch-options',
+  APP_CHECK_UPDATES: 'app:check-updates',
+  APP_DOWNLOAD_UPDATE: 'app:download-update',
+  APP_INSTALL_UPDATE: 'app:install-update',
+  APP_UPDATE_STATUS: 'app:update-status',
   PTY_LIST_SHELLS: 'pty:list-shells',
   PTY_SPAWN: 'pty:spawn',
   PTY_WRITE: 'pty:write',

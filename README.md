@@ -2,81 +2,41 @@
 
 > **A fast, GPU-accelerated, pixel-art terminal emulator for Windows and Linux — featuring animated 2D anime companions, a Mac-style frameless window, a live Theme Studio, and Instant File Search.**
 
-> **Project Status:** **Planning Phase** — Architecture and phased roadmap are defined in [plan.md](./plan.md). Implementation will proceed strictly one phase at a time upon approval.
+> **Version:** `0.1.0` — All core phases (0–10) implemented for Windows 10/11 and Linux (X11 & Wayland).
 
 ---
 
-## What Is Yot?
+## Features
 
-**Yot** is a desktop **terminal emulator** (plus a `yot` CLI launcher) built specifically for **Windows 10/11** and **Linux (X11 & Wayland)**.
-
-It does **not** replace or reimplement your shell. Instead, it connects to your real OS shells through a native pseudo-terminal (**PTY** via ConPTY on Windows and `forkpty` on Linux) so every CLI and TUI tool—`git`, `vim`, `neovim`, `htop`, `btop`, `ssh`, `docker`, ANSI 24-bit colors, `Ctrl+C`, and live window resizing—works reliably while giving you a far richer visual and productivity experience than default terminals.
-
-### Supported Platforms & Shells
-
-- **Windows (10 / 11):** PowerShell (`pwsh` / `powershell.exe`), Command Prompt (`cmd.exe`), and **WSL / WSL2** (`wsl.exe`) via ConPTY.
-- **Linux (X11 & Wayland):** `bash`, `zsh`, `fish`, and any POSIX shell listed in `/etc/shells`.
-- _(macOS is intentionally not targeted.)_
+- **Real OS Shells via Native PTY:** Connects to PowerShell (`pwsh` / `powershell.exe`), Command Prompt (`cmd.exe`), and WSL/WSL2 on Windows via ConPTY, and `bash`, `zsh`, `fish`, or any `/etc/shells` shell on Linux via `forkpty`, rendered with `@xterm/xterm` + WebGL.
+- **Mac-Style Frameless Window & Multi-Tab Sessions:** Top-left traffic-light controls, smooth multi-tab management (`Ctrl+Shift+T`, `Ctrl+Shift+W`, `Ctrl+Tab`, `Ctrl+1..9`, `F2` rename, drag-to-reorder), and OS-tuned window chrome ([docs/window-chrome.md](./docs/window-chrome.md)).
+- **Instant File Search (`Ctrl+Shift+F` or `/find`):** Background worker powered by `@vscode/ripgrep` + `fuzzysort` with bitmask prefiltering (`p50 = 2.51 ms`, `p95 = 8.45 ms` over 150k entries) to `cd`, insert, copy, reveal, or open files immediately.
+- **7 Built-in Themes & Live Theme Studio:** _Hacker Green_, _Dark Black_, _Retro Amber_, _Tokyo Neon_, _Sakura Pixel_, _GameBoy Pocket_, and _Nordic Frost_, plus custom overrides, opacity/blur, and custom JSON themes.
+- **Pixel-Art Mode, CRT Overlay & Anime Companions:** Pixel fonts (`VT323`, `Press Start 2P`, `Silkscreen`), non-blocking CRT scanlines, 3 original CC0 sprites (_Bit-Neko_, _Cyber-Chan_, _Retro-Bot_), custom PNG sprite importer, and optional OSC 133 command reactions ([docs/sprite-format.md](./docs/sprite-format.md)).
+- **OS-Native Shortcuts & Launcher (`Ctrl+K`):** Bind keyboard shortcuts or `@alias` commands to apps, folders, URLs, or commands (with Linux `.desktop` app discovery).
+- **JSONC Config + Hot Reload:** Commented `config.jsonc` at `%APPDATA%\Yot\config.jsonc` (Windows) or `$XDG_CONFIG_HOME/yot/config.jsonc` (Linux) with `Ctrl+,` Settings UI and automatic `electron-updater` checks.
 
 ---
 
-## What Makes Yot Unique & Special
+## Default Keyboard Shortcuts
 
-Most terminals look identical and only render text. Yot combines full PTY accuracy with signature features built specifically for customization and speed:
-
-### 1. Mac-Style Frameless Window on Windows & Linux
-
-- Clean frameless window with rounded corners, top-left **traffic-light controls** (Close, Minimize, Maximize), drag-to-move title bar, and double-click to maximize.
-- Tuned separately for **Windows 11**, **Linux X11**, and **Linux Wayland** (Ozone) so window snapping, edge resizing, and shadows feel native on both OSes.
-
-### 2. Animated 2D Anime Companion Sprites (With Reactions & Custom Imports)
-
-- Pick an animated 2D pixel-art character that hangs out in the corner of your terminal.
-- Plays smooth **idle animations** and optional **command-state reactions** (celebrating on exit code `0`, reacting on errors).
-- Includes a **Custom Sprite-Sheet Importer** so you can import your own PNG sprite sheets (`cols × rows` or frame dimensions) right from Settings.
-- _(Only original or properly licensed CC0/MIT art is bundled—zero copyrighted assets.)_
-
-### 3. Retro Pixel-Art Aesthetic & Optional CRT Mode
-
-- Built-in pixel fonts (`VT323`, `Press Start 2P`, `Silkscreen`) alongside crisp coding fonts (`JetBrains Mono`).
-- Toggleable **Pixel Mode** UI borders and a non-blocking **CRT Scanline & Vignette Overlay** (`pointer-events: none` so mouse text selection is never interrupted).
-
-### 4. Instant Blazing-Fast File Search (`Ctrl+Shift+F`)
-
-- Need a file path right now without leaving your terminal? Yot indexes your workspaces and configured drives in a background worker powered by native **ripgrep (`rg --files`)** + **fuzzy ranking** to surface **exact absolute file paths in under 30ms**.
-- From any search result, press a key to:
-  - **Jump (`cd`)** straight into that file's directory in your active shell
-  - **Insert** the exact path into your current command prompt
-  - **Copy** the exact path to clipboard
-  - **Reveal** in Windows Explorer / Linux File Manager or **Open** with default app
-
-### 5. 7+ Built-In Themes & Live Theme Studio
-
-- Ships with **Hacker Green**, **Dark Black**, **Retro Amber**, **Tokyo Neon**, **Sakura Pixel**, **GameBoy Pocket**, and **Nordic Frost**.
-- Customize every ANSI color, font family/size, window opacity/blur, and cursor style (`block` / `underline` / `bar`) with live preview.
-
-### 6. Custom OS-Native Shortcuts & App Launcher (`Ctrl+K`)
-
-- Bind keyboard shortcuts or quick aliases to open **apps, folders, URLs, or custom commands**.
-- Uses native OS launching under the hood:
-  - **Windows:** `ShellExecute` / `cmd start` / Explorer
-  - **Linux:** `xdg-open` + automatic `.desktop` application discovery (`/usr/share/applications` & `~/.local/share/applications`)
-
-### 7. Human-Readable Config + Instant Hot Reload + Full Settings UI
-
-- Every preference lives in a commented, human-editable `config.jsonc` at each OS's standard location:
-  - **Windows:** `%APPDATA%\Yot\config.jsonc`
-  - **Linux:** `$XDG_CONFIG_HOME/yot/config.jsonc` (`~/.config/yot/config.jsonc`)
-- Edit the file in your favorite editor and watch changes apply live—or use the built-in Settings screen (`Ctrl+,`).
+| Action                       | Shortcut                                   |
+| :--------------------------- | :----------------------------------------- |
+| New Tab / Close Tab          | `Ctrl+Shift+T` / `Ctrl+Shift+W`            |
+| Next / Previous Tab          | `Ctrl+Tab` / `Ctrl+Shift+Tab`              |
+| Jump to Tab 1–9 / Rename Tab | `Ctrl+1..9` / `F2`                         |
+| Copy / Paste                 | `Ctrl+Shift+C` / `Ctrl+Shift+V`            |
+| Find in Terminal Scrollback  | `Ctrl+F`                                   |
+| Instant File Search          | `Ctrl+Shift+F` (or type `/find` in prompt) |
+| Shortcut Launcher Palette    | `Ctrl+K`                                   |
+| Settings                     | `Ctrl+,`                                   |
 
 ---
 
-## Planned CLI Usage
-
-Once packaged, Yot will also register a `yot` CLI command so you can launch it directly from any existing terminal:
+## CLI Usage
 
 ```bash
-# Open a new Yot window in the current directory
+# Open Yot in the current directory
 yot .
 
 # Open Yot in a specific project folder
@@ -84,20 +44,63 @@ yot /path/to/project
 
 # Open directly into Instant File Search
 yot --search
+
+# Print CLI help or version
+yot --help
+yot --version
 ```
 
 ---
 
-## Tech Stack (Planned)
+## Installation & Platform Notes
 
-- **Runtime & UI:** TypeScript, Electron, React, Zustand, Vite (`electron-vite`)
-- **Terminal & PTY:** `@xterm/xterm` (with `@xterm/addon-webgl`, `fit`, `search`, `web-links`, `unicode11`) + `node-pty`
-- **Fast Search:** `@vscode/ripgrep` + `fuzzysort` in a Node Worker Thread
-- **Config & Validation:** `zod`, `jsonc-parser`, `chokidar`
-- **Testing & Packaging:** `vitest`, `@playwright/test`, `electron-builder` (NSIS `.exe`, Linux `AppImage` & `.deb`), `electron-updater`
+### Windows 10 / 11
+
+- Run `Yot-Setup-0.1.0.exe` (per-user NSIS installer — no admin UAC prompt required).
+- The installer adds Start Menu & Desktop shortcuts, the _"Open Yot Here"_ Explorer context menu entry, and registers `yot` on your user `PATH`.
+- **Unsigned Beta Builds:** If Windows SmartScreen warns _"Windows protected your PC"_ on an unsigned installer, click **More info → Run anyway**.
+
+### Linux (Ubuntu / Debian / Fedora / Arch)
+
+- **`.deb` package:** `sudo apt install ./yot_0.1.0_amd64.deb` (installs `/usr/bin/yot`, desktop entry with `StartupWMClass=Yot`, and multi-size icons).
+- **`AppImage`:** `chmod +x Yot-0.1.0.AppImage && ./Yot-0.1.0.AppImage`.
+  - **Ubuntu 24.04+ AppArmor note:** If unprivileged user namespaces are restricted for AppImages, either install the `.deb` package or run `./Yot-0.1.0.AppImage --no-sandbox`.
 
 ---
 
-## Roadmap
+## Development & Packaging
 
-See [plan.md](./plan.md) for the complete architectural blueprint, verified dependency versions, config schema, benchmarks, and the 11-phase roadmap (Phase 0 through Phase 10).
+```bash
+# Install dependencies (requires MSVC Build Tools on Windows or build-essential on Linux for node-pty)
+npm ci
+
+# Run in development mode
+npm run dev
+
+# Quality checks & tests
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+
+# Benchmarks
+npm run bench:search
+npm run bench:pty
+
+# Build installers (outputs to ./release/)
+npm run dist:win
+npm run dist:linux
+```
+
+---
+
+## Documentation
+
+- [Architecture Overview](./docs/architecture.md)
+- [Performance Benchmarks](./docs/benchmarks.md)
+- [Window Chrome & Compositor Notes](./docs/window-chrome.md)
+- [Sprite Sheet Format & Reactions](./docs/sprite-format.md)
+- [Changelog](./CHANGELOG.md)
+- [Implementation Plan](./plan.md)
