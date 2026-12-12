@@ -418,6 +418,24 @@ export function SettingsModal({
 
                 <label className="settings-toggle-row">
                   <div>
+                    <strong>Falling Leaves Overlay</strong>
+                    <p>Gentle drifting anime sakura &amp; autumn leaves across the terminal</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-falling-leaves"
+                    checked={config.appearance.fallingLeaves}
+                    onChange={(e) =>
+                      void updateConfig((prev) => ({
+                        ...prev,
+                        appearance: { ...prev.appearance, fallingLeaves: e.target.checked },
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="settings-toggle-row">
+                  <div>
                     <strong>CRT Scanlines</strong>
                     <p>Non-blocking retro monitor scanline overlay over terminal</p>
                   </div>

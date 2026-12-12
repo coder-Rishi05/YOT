@@ -1,0 +1,48 @@
+{
+  "id": "anime-leaf",
+  "name": "Anime Leaf",
+  "ui": {
+    "bg": "#12101f",
+    "surface": "#1a172d",
+    "surfaceAlt": "#241f3d",
+    "border": "#4c3d75",
+    "text": "#f8eef6",
+    "textMuted": "#b9a9d1",
+    "accent": "#ff8fb1"
+  },
+  "terminal": {
+    "foreground": "#f8eef6",
+    "background": "#12101f",
+    "cursor": "#ffbe6b",
+    "cursorAccent": "#12101f",
+    "selectionBackground": "rgba(255, 143, 177, 0.28)",
+    "black": "#1d1930",
+    "red": "#ff6b8b",
+    "green": "#7ee8a2",
+    "yellow": "#ffbe6b",
+    "blue": "#7ca8ff",
+    "magenta": "#ff8fb1",
+    "cyan": "#7ce8ff",
+    "white": "#ede2f5",
+    "brightBlack": "#6d5f94",
+    "brightRed": "#ff9ab0",
+    "brightGreen": "#a8f5c1",
+    "brightYellow": "#ffd599",
+    "brightBlue": "#a6c6ff",
+    "brightMagenta": "#ffb5cc",
+    "brightCyan": "#abf1ff",
+    "brightWhite": "#ffffff"
+  },
+  "opacity": 0.96,
+  "blur": true,
+  "fontFamily": "\"JetBrains Mono\", \"Cascadia Mono\", Consolas, monospace",
+  "fontSize": 14,
+  "lineHeight": 1.24,
+  "cursorStyle": "bar",
+  "cursorBlink": true,
+  "fallingLeaves": {
+    "enabled": true,
+    "style": "mixed"
+  },
+  "recommendedCharacterId": "eren-yeager"
+}

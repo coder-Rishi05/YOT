@@ -31,7 +31,13 @@ export function getAllThemes(customThemes: ThemeDefinition[]): ThemeDefinition[]
 
 export function applyThemePresetToConfig(prev: YotConfig, chosen: ThemeDefinition): YotConfig {
   const wasPixelerated = prev.appearance.theme === 'pixelerated';
+  const hadThemeLeaves = prev.appearance.theme === 'anime-leaf';
   const nextPixelMode = chosen.pixelMode ?? (wasPixelerated ? false : prev.appearance.pixelMode);
+  const nextFallingLeaves = chosen.fallingLeaves
+    ? chosen.fallingLeaves.enabled
+    : hadThemeLeaves
+      ? false
+      : prev.appearance.fallingLeaves;
   const nextCrtEffect = chosen.crtEffect
     ? {
         enabled: chosen.crtEffect.enabled,
@@ -43,13 +49,22 @@ export function applyThemePresetToConfig(prev: YotConfig, chosen: ThemeDefinitio
       ? { ...prev.appearance.crtEffect, enabled: false }
       : prev.appearance.crtEffect;
 
-  const nextCompanion = chosen.pixelMode
+  const preserveCustomSprite = prev.companion.characterId.startsWith('custom-');
+  const nextCompanion = chosen.recommendedCharacterId
     ? {
         ...prev.companion,
         enabled: true,
-        characterId: prev.companion.characterId || chosen.recommendedCharacterId || 'retro-bot',
+        characterId: preserveCustomSprite
+          ? prev.companion.characterId
+          : chosen.recommendedCharacterId,
       }
-    : prev.companion;
+    : chosen.pixelMode
+      ? {
+          ...prev.companion,
+          enabled: true,
+          characterId: prev.companion.characterId || 'retro-bot',
+        }
+      : prev.companion;
 
   return {
     ...prev,
@@ -67,6 +82,7 @@ export function applyThemePresetToConfig(prev: YotConfig, chosen: ThemeDefinitio
       cursorStyle: chosen.cursorStyle,
       cursorBlink: chosen.cursorBlink,
       pixelMode: nextPixelMode,
+      fallingLeaves: nextFallingLeaves,
       crtEffect: nextCrtEffect,
       customOverrides: {},
     },

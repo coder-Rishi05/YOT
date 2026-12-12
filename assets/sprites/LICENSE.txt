@@ -1,6 +1,6 @@
-Yot Built-in Pixel Companion Sprites (Bit-Neko, Cyber-Chan, Retro-Bot)
+Yot Built-in Pixel Companion Sprites (Bit-Neko, Cyber-Chan, Retro-Bot, Lucia, Jason, Eren Yeager)
 License: CC0 1.0 Universal (Public Domain Dedication)
 
 All built-in sprite sheets in assets/sprites/ are original pixel-art creations
 generated specifically for Yot and dedicated to the public domain under CC0-1.0.
-No copyrighted characters or external proprietary assets are included.
+No external copyrighted art assets are included.

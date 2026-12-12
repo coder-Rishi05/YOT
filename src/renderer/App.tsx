@@ -6,6 +6,7 @@ import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
 import { BUILTIN_THEMES, getBuiltinThemeById } from '@shared/themes';
 import { AnimeCompanion } from './components/AnimeCompanion';
 import { CrtOverlay } from './components/CrtOverlay';
+import { FallingLeavesOverlay } from './components/FallingLeavesOverlay';
 import { TerminalPane } from './components/TerminalPane';
 import { TitleBar } from './components/TitleBar';
 
@@ -386,6 +387,11 @@ export function App() {
             onCompanionReaction={(reaction) => triggerCompanionReaction(reaction)}
           />
         ))}
+
+        <FallingLeavesOverlay
+          enabled={config.appearance.fallingLeaves}
+          style={resolvedTheme.fallingLeaves?.style ?? 'mixed'}
+        />
 
         <CrtOverlay
           enabled={config.appearance.crtEffect.enabled}

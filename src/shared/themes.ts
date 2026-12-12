@@ -6,6 +6,8 @@ import sakuraPixel from '../../assets/themes/sakura-pixel.json';
 import gameboyPocket from '../../assets/themes/gameboy-pocket.json';
 import nordicFrost from '../../assets/themes/nordic-frost.json';
 import pixelerated from '../../assets/themes/pixelerated.json';
+import gtaVi from '../../assets/themes/gta-vi.json';
+import animeLeaf from '../../assets/themes/anime-leaf.json';
 
 export type CursorStyle = 'block' | 'underline' | 'bar';
 
@@ -61,6 +63,10 @@ export interface ThemeDefinition {
     scanlineOpacity?: number;
     vignette?: boolean;
   };
+  fallingLeaves?: {
+    enabled: boolean;
+    style?: 'sakura' | 'autumn' | 'mixed';
+  };
   recommendedCharacterId?: string;
 }
 
@@ -85,6 +91,8 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
   gameboyPocket as ThemeDefinition,
   nordicFrost as ThemeDefinition,
   pixelerated as ThemeDefinition,
+  gtaVi as ThemeDefinition,
+  animeLeaf as ThemeDefinition,
 ];
 
 export const DEFAULT_THEME_ID = 'hacker-green';

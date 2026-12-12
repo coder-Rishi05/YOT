@@ -8,13 +8,15 @@ import {
 } from '../../src/renderer/store/theme-store';
 
 describe('built-in themes', () => {
-  it('provides at least 8 distinct built-in themes including Hacker Green, Dark Black, and Pixelerated', () => {
-    expect(BUILTIN_THEMES.length).toBeGreaterThanOrEqual(8);
+  it('provides at least 10 distinct built-in themes including Hacker Green, Dark Black, Pixelerated, GTA VI, and Anime Leaf', () => {
+    expect(BUILTIN_THEMES.length).toBeGreaterThanOrEqual(10);
     const ids = BUILTIN_THEMES.map((t) => t.id);
     expect(new Set(ids).size).toBe(BUILTIN_THEMES.length);
     expect(ids).toContain('hacker-green');
     expect(ids).toContain('dark-black');
     expect(ids).toContain('pixelerated');
+    expect(ids).toContain('gta-vi');
+    expect(ids).toContain('anime-leaf');
 
     for (const theme of BUILTIN_THEMES) {
       expect(theme.opacity).toBeGreaterThanOrEqual(0.3);
@@ -45,6 +47,16 @@ describe('built-in themes', () => {
     expect(reverted.appearance.theme).toBe('hacker-green');
     expect(reverted.appearance.pixelMode).toBe(false);
     expect(reverted.appearance.crtEffect.enabled).toBe(false);
+
+    const animeLeaf = getBuiltinThemeById('anime-leaf')!;
+    const withLeaves = applyThemePresetToConfig(reverted, animeLeaf);
+    expect(withLeaves.appearance.fallingLeaves).toBe(true);
+    expect(withLeaves.companion.characterId).toBe('eren-yeager');
+
+    const gtaVi = getBuiltinThemeById('gta-vi')!;
+    const withGta = applyThemePresetToConfig(withLeaves, gtaVi);
+    expect(withGta.appearance.fallingLeaves).toBe(false);
+    expect(withGta.companion.characterId).toBe('lucia');
   });
 });
 

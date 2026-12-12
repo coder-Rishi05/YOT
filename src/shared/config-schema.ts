@@ -56,6 +56,12 @@ export const CustomThemeSchema = z.object({
       vignette: z.boolean().optional(),
     })
     .optional(),
+  fallingLeaves: z
+    .object({
+      enabled: z.boolean(),
+      style: z.enum(['sakura', 'autumn', 'mixed']).optional(),
+    })
+    .optional(),
   recommendedCharacterId: z.string().min(1).optional(),
 });
 
@@ -114,6 +120,7 @@ export const YotConfigSchema = z.object({
       cursorStyle: z.enum(['block', 'underline', 'bar']).default('block'),
       cursorBlink: z.boolean().default(true),
       pixelMode: z.boolean().default(false),
+      fallingLeaves: z.boolean().default(false),
       crtEffect: z
         .object({
           enabled: z.boolean().default(false),

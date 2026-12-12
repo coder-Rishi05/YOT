@@ -312,10 +312,240 @@ function drawRetroBot(c) {
   }
 }
 
+function drawLucia(c) {
+  const outline = '#170d1c';
+  const skin = '#e8b490';
+  const skinShade = '#cf9670';
+  const hair = '#2e1b18';
+  const hairHighlight = '#4d2f2a';
+  const jacket = '#ff3b9a';
+  const jacketDark = '#c21e70';
+  const top = '#1b1426';
+  const cyan = '#38f6ff';
+  const eye = '#1b1426';
+
+  for (let row = 0; row < ROWS; row += 1) {
+    for (let col = 0; col < COLS; col += 1) {
+      const yOff = row === 2 ? (col === 1 || col === 2 ? -2 : 0) : col % 2 === 1 ? 1 : 0;
+      const sway = col % 2;
+
+      // Flowing wavy hair behind shoulders
+      c.fillRect(col, row, 6, 9 + yOff + sway, 4, 15, outline);
+      c.fillRect(col, row, 22, 9 + yOff + (1 - sway), 4, 15, outline);
+      c.fillRect(col, row, 7, 10 + yOff + sway, 3, 13, hair);
+      c.fillRect(col, row, 22, 10 + yOff + (1 - sway), 3, 13, hair);
+
+      // Vice neon pink jacket & dark top
+      c.fillRect(col, row, 10, 20 + yOff, 12, 9, outline);
+      c.fillRect(col, row, 11, 21 + yOff, 3, 7, jacket);
+      c.fillRect(col, row, 18, 21 + yOff, 3, 7, jacket);
+      c.fillRect(col, row, 14, 21 + yOff, 4, 7, top);
+      c.fillRect(col, row, 11, 26 + yOff, 3, 2, jacketDark);
+      c.fillRect(col, row, 18, 26 + yOff, 3, 2, jacketDark);
+      c.fillRect(col, row, 15, 22 + yOff, 2, 1, '#ffd166');
+
+      // Head & hair crown
+      c.fillRect(col, row, 9, 6 + yOff, 14, 14, outline);
+      c.fillRect(col, row, 10, 7 + yOff, 12, 5, hair);
+      c.fillRect(col, row, 12, 8 + yOff, 8, 2, hairHighlight);
+      c.fillRect(col, row, 10, 11 + yOff, 12, 8, skin);
+      c.fillRect(col, row, 10, 17 + yOff, 12, 2, skinShade);
+      c.fillRect(col, row, 10, 10 + yOff, 3, 3, hair);
+      c.fillRect(col, row, 19, 10 + yOff, 3, 3, hair);
+
+      // Gold hoop earring pixels
+      c.setPixel(col, row, 9, 16 + yOff, '#ffd166');
+      c.setPixel(col, row, 22, 16 + yOff, '#ffd166');
+
+      // Eyes / Vice shades
+      if (row === 0 && col === 3) {
+        c.fillRect(col, row, 12, 14 + yOff, 2, 1, eye);
+        c.fillRect(col, row, 18, 14 + yOff, 2, 1, eye);
+      } else if (row === 2) {
+        // Cool Vice sunglasses + gold star
+        c.fillRect(col, row, 11, 13 + yOff, 4, 2, '#140c1c');
+        c.fillRect(col, row, 17, 13 + yOff, 4, 2, '#140c1c');
+        c.fillRect(col, row, 15, 13 + yOff, 2, 1, '#ffd166');
+        c.setPixel(col, row, 12, 13 + yOff, cyan);
+        c.setPixel(col, row, 18, 13 + yOff, cyan);
+        c.fillRect(col, row, 25, 5 + sway, 3, 1, '#ffe066');
+        c.fillRect(col, row, 26, 4 + sway, 1, 3, '#ffe066');
+      } else if (row === 3) {
+        c.setPixel(col, row, 12, 13 + yOff, eye);
+        c.setPixel(col, row, 13, 14 + yOff, eye);
+        c.setPixel(col, row, 19, 13 + yOff, eye);
+        c.setPixel(col, row, 18, 14 + yOff, eye);
+        c.fillRect(col, row, 26, 4 + sway, 2, 4, '#ff4d6d');
+        c.fillRect(col, row, 26, 9 + sway, 2, 2, '#ff4d6d');
+      } else {
+        c.fillRect(col, row, 12, 13 + yOff, 2, 3, eye);
+        c.fillRect(col, row, 18, 13 + yOff, 2, 3, eye);
+        c.setPixel(col, row, 12, 13 + yOff, '#ffffff');
+        c.setPixel(col, row, 18, 13 + yOff, '#ffffff');
+      }
+      c.fillRect(col, row, 15, 17 + yOff, 2, 1, '#c45b76');
+
+      if (row === 1) {
+        c.fillRect(col, row, 9, 22 + sway, 3, 2, skin);
+        c.fillRect(col, row, 20, 23 - sway, 3, 2, skin);
+      }
+    }
+  }
+}
+
+function drawJason(c) {
+  const outline = '#121622';
+  const skin = '#f2c5a5';
+  const skinShade = '#d9a480';
+  const hair = '#4a3228';
+  const cap = '#134e4a';
+  const capAccent = '#38f6ff';
+  const shirt = '#14b8a6';
+  const shirtDark = '#0f766e';
+  const tee = '#f1f5f9';
+  const eye = '#1b2030';
+
+  for (let row = 0; row < ROWS; row += 1) {
+    for (let col = 0; col < COLS; col += 1) {
+      const yOff = row === 2 ? (col === 1 || col === 2 ? -2 : 0) : col % 2 === 1 ? 1 : 0;
+      const sway = col % 2;
+
+      // Teal Vice button shirt over white tee
+      c.fillRect(col, row, 9, 20 + yOff, 14, 9, outline);
+      c.fillRect(col, row, 10, 21 + yOff, 4, 7, shirt);
+      c.fillRect(col, row, 18, 21 + yOff, 4, 7, shirt);
+      c.fillRect(col, row, 14, 21 + yOff, 4, 7, tee);
+      c.fillRect(col, row, 10, 26 + yOff, 4, 2, shirtDark);
+      c.fillRect(col, row, 18, 26 + yOff, 4, 2, shirtDark);
+      c.setPixel(col, row, 11, 23 + yOff, '#ffb84d');
+      c.setPixel(col, row, 20, 24 + yOff, '#ff47a3');
+
+      // Head + backward cap
+      c.fillRect(col, row, 9, 6 + yOff, 14, 14, outline);
+      c.fillRect(col, row, 10, 7 + yOff, 12, 4, cap);
+      c.fillRect(col, row, 22, 9 + yOff, 4, 2, cap); // Backward cap brim
+      c.fillRect(col, row, 13, 8 + yOff, 4, 1, capAccent);
+      c.fillRect(col, row, 10, 11 + yOff, 12, 8, skin);
+      c.fillRect(col, row, 10, 17 + yOff, 12, 2, skinShade);
+      c.fillRect(col, row, 10, 11 + yOff, 2, 2, hair);
+      c.fillRect(col, row, 20, 11 + yOff, 2, 2, hair);
+
+      // Eyes & expression
+      if (row === 0 && col === 3) {
+        c.fillRect(col, row, 12, 14 + yOff, 2, 1, eye);
+        c.fillRect(col, row, 18, 14 + yOff, 2, 1, eye);
+      } else if (row === 2) {
+        c.fillRect(col, row, 11, 13 + yOff, 4, 2, '#1b2030');
+        c.fillRect(col, row, 17, 13 + yOff, 4, 2, '#1b2030');
+        c.setPixel(col, row, 12, 13 + yOff, '#ffb84d');
+        c.setPixel(col, row, 18, 13 + yOff, '#ffb84d');
+        c.fillRect(col, row, 25, 5 + sway, 3, 1, '#ffe066');
+        c.fillRect(col, row, 26, 4 + sway, 1, 3, '#ffe066');
+      } else if (row === 3) {
+        c.setPixel(col, row, 12, 13 + yOff, eye);
+        c.setPixel(col, row, 13, 14 + yOff, eye);
+        c.setPixel(col, row, 19, 13 + yOff, eye);
+        c.setPixel(col, row, 18, 14 + yOff, eye);
+        c.fillRect(col, row, 26, 4 + sway, 2, 4, '#ff4d6d');
+        c.fillRect(col, row, 26, 9 + sway, 2, 2, '#ff4d6d');
+      } else {
+        c.fillRect(col, row, 12, 13 + yOff, 2, 3, eye);
+        c.fillRect(col, row, 18, 13 + yOff, 2, 3, eye);
+        c.setPixel(col, row, 12, 13 + yOff, '#ffffff');
+        c.setPixel(col, row, 18, 13 + yOff, '#ffffff');
+      }
+      c.fillRect(col, row, 15, 17 + yOff, 2, 1, '#b57b60');
+
+      if (row === 1) {
+        c.fillRect(col, row, 8, 22 + sway, 3, 2, skin);
+        c.fillRect(col, row, 21, 23 - sway, 3, 2, skin);
+      }
+    }
+  }
+}
+
+function drawErenYeager(c) {
+  const outline = '#12101a';
+  const skin = '#f7d9c4';
+  const skinShade = '#dfb79e';
+  const hair = '#2b1d19';
+  const hairHighlight = '#4a322b';
+  const cloak = '#1f5e36';
+  const cloakDark = '#133d22';
+  const jacket = '#6e4730';
+  const tunic = '#efe6d5';
+  const emerald = '#2ee69d';
+  const crimson = '#ff4455';
+
+  for (let row = 0; row < ROWS; row += 1) {
+    for (let col = 0; col < COLS; col += 1) {
+      const yOff = row === 2 ? (col === 1 || col === 2 ? -2 : 0) : col % 2 === 1 ? 1 : 0;
+      const flutter = col % 2;
+
+      // Survey Corps green cloak flowing at edges
+      c.fillRect(col, row, 7, 20 + yOff, 18, 9, outline);
+      c.fillRect(col, row, 8, 21 + yOff + flutter, 4, 7, cloak);
+      c.fillRect(col, row, 20, 21 + yOff + (1 - flutter), 4, 7, cloak);
+      c.fillRect(col, row, 8, 25 + yOff + flutter, 4, 3, cloakDark);
+      c.fillRect(col, row, 20, 25 + yOff + (1 - flutter), 4, 3, cloakDark);
+
+      // Brown cropped scout jacket & cream tunic
+      c.fillRect(col, row, 12, 21 + yOff, 8, 7, jacket);
+      c.fillRect(col, row, 14, 21 + yOff, 4, 7, tunic);
+      c.setPixel(col, row, 9, 23 + yOff, '#e2e8f0'); // Wings emblem pixel
+      c.setPixel(col, row, 22, 23 + yOff, '#38bdf8');
+
+      // Messy anime hair & parted bangs
+      c.fillRect(col, row, 8, 5 + yOff, 16, 15, outline);
+      c.fillRect(col, row, 9, 6 + yOff, 14, 6, hair);
+      c.fillRect(col, row, 11, 7 + yOff, 10, 2, hairHighlight);
+      c.fillRect(col, row, 9, 12 + yOff, 14, 7, skin);
+      c.fillRect(col, row, 9, 17 + yOff, 14, 2, skinShade);
+      // Parted framing bangs
+      c.fillRect(col, row, 9, 10 + yOff, 3, 6, hair);
+      c.fillRect(col, row, 20, 10 + yOff, 3, 6, hair);
+      c.fillRect(col, row, 14, 10 + yOff, 4, 2, hair);
+      c.setPixel(col, row, 15, 12 + yOff, hair);
+
+      // Determined emerald anime eyes (glowing red on error)
+      const eyeColor = row === 3 ? crimson : emerald;
+      if (row === 0 && col === 3) {
+        c.fillRect(col, row, 12, 14 + yOff, 2, 1, outline);
+        c.fillRect(col, row, 18, 14 + yOff, 2, 1, outline);
+      } else {
+        c.fillRect(col, row, 11, 13 + yOff, 3, 3, outline);
+        c.fillRect(col, row, 18, 13 + yOff, 3, 3, outline);
+        c.fillRect(col, row, 12, 14 + yOff, 2, 2, eyeColor);
+        c.fillRect(col, row, 18, 14 + yOff, 2, 2, eyeColor);
+        c.setPixel(col, row, 12, 14 + yOff, '#ffffff');
+        c.setPixel(col, row, 18, 14 + yOff, '#ffffff');
+      }
+
+      if (row === 2) {
+        c.fillRect(col, row, 25, 5 + flutter, 3, 1, '#ffe066');
+        c.fillRect(col, row, 26, 4 + flutter, 1, 3, '#ffe066');
+      } else if (row === 3) {
+        c.fillRect(col, row, 26, 4 + flutter, 2, 4, crimson);
+        c.fillRect(col, row, 26, 9 + flutter, 2, 2, crimson);
+      }
+
+      c.fillRect(col, row, 15, 17 + yOff, 2, 1, '#a8715a');
+
+      if (row === 1) {
+        c.fillRect(col, row, 9, 22 + flutter, 3, 2, skin);
+        c.fillRect(col, row, 20, 23 - flutter, 3, 2, skin);
+      }
+    }
+  }
+}
+
 const CHARACTERS = [
   { id: 'bit-neko', name: 'Bit-Neko', draw: drawBitNeko },
   { id: 'cyber-chan', name: 'Cyber-Chan', draw: drawCyberChan },
   { id: 'retro-bot', name: 'Retro-Bot', draw: drawRetroBot },
+  { id: 'lucia', name: 'Lucia', draw: drawLucia },
+  { id: 'jason', name: 'Jason', draw: drawJason },
+  { id: 'eren-yeager', name: 'Eren Yeager', draw: drawErenYeager },
 ];
 
 const spritesRoot = join(process.cwd(), 'assets', 'sprites');
@@ -323,12 +553,12 @@ mkdirSync(spritesRoot, { recursive: true });
 
 writeFileSync(
   join(spritesRoot, 'LICENSE.txt'),
-  `Yot Built-in Pixel Companion Sprites (Bit-Neko, Cyber-Chan, Retro-Bot)
+  `Yot Built-in Pixel Companion Sprites (Bit-Neko, Cyber-Chan, Retro-Bot, Lucia, Jason, Eren Yeager)
 License: CC0 1.0 Universal (Public Domain Dedication)
 
 All built-in sprite sheets in assets/sprites/ are original pixel-art creations
 generated specifically for Yot and dedicated to the public domain under CC0-1.0.
-No copyrighted characters or external proprietary assets are included.
+No external copyrighted art assets are included.
 `,
   'utf8',
 );
@@ -360,4 +590,4 @@ for (const char of CHARACTERS) {
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
 }
 
-process.stdout.write('Generated 3 sprite packs in assets/sprites/\n');
+process.stdout.write(`Generated ${CHARACTERS.length} sprite packs in assets/sprites/\n`);

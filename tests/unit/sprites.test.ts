@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe('SpriteService', () => {
-  it('loads all 3 built-in CC0 sprite packs and imports/deletes custom PNG sheets', () => {
+  it('loads all 6 built-in CC0 sprite packs and imports/deletes custom PNG sheets', () => {
     const configDir = makeTempDir();
     const builtinDir = join(process.cwd(), 'assets', 'sprites');
     const service = new SpriteService(builtinDir, configDir);
@@ -32,6 +32,9 @@ describe('SpriteService', () => {
     expect(builtins.map((s) => s.manifest.id).sort()).toEqual([
       'bit-neko',
       'cyber-chan',
+      'eren-yeager',
+      'jason',
+      'lucia',
       'retro-bot',
     ]);
 
@@ -51,10 +54,10 @@ describe('SpriteService', () => {
     expect(imported.manifest.frameHeight).toBe(32);
     expect(imported.isBuiltin).toBe(false);
 
-    expect(service.listSprites()).toHaveLength(4);
+    expect(service.listSprites()).toHaveLength(7);
     expect(service.deleteCustomSprite('bit-neko')).toBe(false);
     expect(service.deleteCustomSprite('custom-neko-clone')).toBe(true);
-    expect(service.listSprites()).toHaveLength(3);
+    expect(service.listSprites()).toHaveLength(6);
   });
 });
 

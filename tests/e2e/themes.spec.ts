@@ -36,8 +36,8 @@ test('switches built-in themes live and saves a custom theme without restarting 
     const drawer = window.getByTestId('theme-editor-drawer');
     await expect(drawer).toBeVisible();
 
-    // Verify all 8 built-in presets exist (including Pixelerated)
-    await expect(drawer.locator('.theme-preset-card')).toHaveCount(8);
+    // Verify all 10 built-in presets exist (including Pixelerated, GTA VI, and Anime Leaf)
+    await expect(drawer.locator('.theme-preset-card')).toHaveCount(10);
 
     // Switch to Tokyo Neon
     await window.getByTestId('theme-preset-tokyo-neon').locator('button').first().click();
@@ -54,7 +54,24 @@ test('switches built-in themes live and saves a custom theme without restarting 
     await window.getByTestId('btn-save-custom-theme').click();
 
     await expect(shell).toHaveAttribute('data-theme-id', 'custom-midnight-yot');
-    await expect(drawer.locator('.theme-preset-card')).toHaveCount(9);
+    await expect(drawer.locator('.theme-preset-card')).toHaveCount(11);
+
+    // Switch to Anime Leaf (activates falling leaves + Eren Yeager) and GTA VI (Lucia)
+    await window.getByTestId('theme-preset-anime-leaf').locator('button').first().click();
+    await expect(shell).toHaveAttribute('data-theme-id', 'anime-leaf');
+    await expect(window.getByTestId('falling-leaves-overlay')).toBeVisible();
+    await expect(window.getByTestId('anime-companion')).toHaveAttribute(
+      'data-character-id',
+      'eren-yeager',
+    );
+
+    await window.getByTestId('theme-preset-gta-vi').locator('button').first().click();
+    await expect(shell).toHaveAttribute('data-theme-id', 'gta-vi');
+    await expect(window.getByTestId('falling-leaves-overlay')).toBeHidden();
+    await expect(window.getByTestId('anime-companion')).toHaveAttribute(
+      'data-character-id',
+      'lucia',
+    );
 
     // Close drawer via its close button, then toggle Pixelerated mode via titlebar button
     await window.getByTestId('btn-close-themes').click();

@@ -78,6 +78,15 @@
 }
 
 /* Non-blocking CRT Scanline & Vignette Overlay */
+.falling-leaves-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 14;
+  pointer-events: none;
+}
+
 .crt-overlay {
   position: absolute;
   inset: 0;

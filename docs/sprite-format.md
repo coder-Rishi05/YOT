@@ -8,7 +8,7 @@ Yot renders animated 2D pixel-art companions on an HTML5 `<canvas>` with `imageS
 
 Each sprite pack lives in its own folder containing a `manifest.json` and a `sheet.png`:
 
-- **Built-in sprites:** `assets/sprites/<id>/` (`bit-neko`, `cyber-chan`, `retro-bot` — original CC0-1.0 pixel art)
+- **Built-in sprites:** `assets/sprites/<id>/` (`bit-neko`, `cyber-chan`, `retro-bot`, `lucia`, `jason`, `eren-yeager` — original CC0-1.0 pixel art)
 - **User-imported sprites:**
   - **Windows:** `%APPDATA%\Yot\sprites\<id>\`
   - **Linux:** `$XDG_CONFIG_HOME/yot/sprites/<id>/` (`~/.config/yot/sprites/<id>/`)

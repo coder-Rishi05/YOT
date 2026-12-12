@@ -1,39 +1,65 @@
 # Yot
 
-> **A fast, GPU-accelerated, pixel-art terminal emulator for Windows and Linux — featuring animated 2D anime companions, a Mac-style frameless window, a live Theme Studio, and Instant File Search.**
-
-> **Version:** `0.1.0` — All core phases (0–10) implemented for Windows 10/11 and Linux (X11 & Wayland).
+**A fast, GPU-accelerated, pixel-art terminal emulator for Windows and Linux** — featuring native ConPTY/`forkpty` shells, a Mac-style frameless window, Instant File Search, a live Theme Studio, Pixelerated mode, and customizable animated 2D anime companions.
 
 ---
 
-## Features
+## Highlights
 
-- **Real OS Shells via Native PTY:** Connects to PowerShell (`pwsh` / `powershell.exe`), Command Prompt (`cmd.exe`), and WSL/WSL2 on Windows via ConPTY, and `bash`, `zsh`, `fish`, or any `/etc/shells` shell on Linux via `forkpty`, rendered with `@xterm/xterm` + WebGL.
-- **Mac-Style Frameless Window & Multi-Tab Sessions:** Top-left traffic-light controls, smooth multi-tab management (`Ctrl+Shift+T`, `Ctrl+Shift+W`, `Ctrl+Tab`, `Ctrl+1..9`, `F2` rename, drag-to-reorder), and OS-tuned window chrome ([docs/window-chrome.md](./docs/window-chrome.md)).
-- **Instant File Search (`Ctrl+Shift+F` or `/find`):** Background worker powered by `@vscode/ripgrep` + `fuzzysort` with bitmask prefiltering (`p50 = 2.51 ms`, `p95 = 8.45 ms` over 150k entries) to `cd`, insert, copy, reveal, or open files immediately.
-- **7 Built-in Themes & Live Theme Studio:** _Hacker Green_, _Dark Black_, _Retro Amber_, _Tokyo Neon_, _Sakura Pixel_, _GameBoy Pocket_, and _Nordic Frost_, plus custom overrides, opacity/blur, and custom JSON themes.
-- **Pixel-Art Mode, CRT Overlay & Anime Companions:** Pixel fonts (`VT323`, `Press Start 2P`, `Silkscreen`), non-blocking CRT scanlines, 3 original CC0 sprites (_Bit-Neko_, _Cyber-Chan_, _Retro-Bot_), custom PNG sprite importer, and optional OSC 133 command reactions ([docs/sprite-format.md](./docs/sprite-format.md)).
-- **OS-Native Shortcuts & Launcher (`Ctrl+K`):** Bind keyboard shortcuts or `@alias` commands to apps, folders, URLs, or commands (with Linux `.desktop` app discovery).
-- **JSONC Config + Hot Reload:** Commented `config.jsonc` at `%APPDATA%\Yot\config.jsonc` (Windows) or `$XDG_CONFIG_HOME/yot/config.jsonc` (Linux) with `Ctrl+,` Settings UI and automatic `electron-updater` checks.
-
----
-
-## Default Keyboard Shortcuts
-
-| Action                       | Shortcut                                   |
-| :--------------------------- | :----------------------------------------- |
-| New Tab / Close Tab          | `Ctrl+Shift+T` / `Ctrl+Shift+W`            |
-| Next / Previous Tab          | `Ctrl+Tab` / `Ctrl+Shift+Tab`              |
-| Jump to Tab 1–9 / Rename Tab | `Ctrl+1..9` / `F2`                         |
-| Copy / Paste                 | `Ctrl+Shift+C` / `Ctrl+Shift+V`            |
-| Find in Terminal Scrollback  | `Ctrl+F`                                   |
-| Instant File Search          | `Ctrl+Shift+F` (or type `/find` in prompt) |
-| Shortcut Launcher Palette    | `Ctrl+K`                                   |
-| Settings                     | `Ctrl+,`                                   |
+- **Native PTY + WebGL Rendering:** Connects directly to PowerShell (`pwsh`, `powershell.exe`), Command Prompt (`cmd.exe`), and WSL/WSL2 on Windows via ConPTY, and `bash`, `zsh`, `fish`, or any `/etc/shells` shell on Linux via `forkpty`, rendered with `@xterm/xterm` + `@xterm/addon-webgl` (`795.6 ms` cold startup to first PTY data, `120 fps` post-flood UI, `15.3 MB` incremental RAM per extra tab).
+- **Mac-Style Frameless Chrome & Multi-Tab Workflow:** Top-left traffic-light controls, multi-tab management (`Ctrl+Shift+T`, `Ctrl+Shift+W`, `Ctrl+Tab`, `Ctrl+1..9`, `Ctrl+Shift+R` or double-click to rename, drag-to-reorder), and OS-tuned window chrome ([Window Chrome Notes](./docs/window-chrome.md)).
+- **Instant File Search (`Ctrl+Shift+F`, `Ctrl+P`, or `/find`):** Background `worker_threads` indexer powered by `@vscode/ripgrep` and `fuzzysort` (`p50 = 2.51 ms`, `p95 = 8.45 ms` across 150k files) to `cd`, insert, copy, reveal, or open files without leaving your keyboard.
+- **10 Built-In Themes + Pixelerated Mode & Falling Leaves:** _Hacker Green_, _Dark Black_, _Retro Amber_, _Tokyo Neon_, _Sakura Pixel_, _GameBoy Pocket_, _Nordic Frost_, _Pixelerated_ (pixel fonts, stepped borders, CRT scanlines, corner character), _GTA VI_, and _Anime Leaf_ (non-blocking falling leaf graphics overlay).
+- **Customizable 2D Anime & Pixel Companions:** 6 built-in CC0 sprites (_Bit-Neko_, _Cyber-Chan_, _Retro-Bot_, _Lucia_, _Jason_, _Eren Yeager_), custom PNG sprite-sheet importer, corner anchor/scale/opacity controls, drag-to-reposition, and optional OSC 133 command reactions ([Sprite Format Guide](./docs/sprite-format.md)).
+- **OS-Native Shortcuts (`Ctrl+K`) & `@alias` Commands:** Launch apps, folders, URLs, or shell commands via hotkeys, command palette, or prompt aliases (with Windows Start Menu and Linux `.desktop` discovery).
+- **JSONC Configuration + Live Hot Reload:** Commented `config.jsonc` at `%APPDATA%\Yot\config.jsonc` (Windows) or `$XDG_CONFIG_HOME/yot/config.jsonc` (Linux), editable externally or through Settings (`Ctrl+,`), plus built-in GitHub Releases auto-update support.
 
 ---
 
-## CLI Usage
+## Installation
+
+Download the latest installer for your operating system from the [GitHub Releases](https://github.com/coder-Rishi05/YOT/releases) page, or [build from source](#building-from-source) below.
+
+### Windows 10 / 11 (`x64`)
+
+1. Download **`Yot-Setup-<version>.exe`** (recommended) or the portable **`Yot-<version>-win.zip`** from [Releases](https://github.com/coder-Rishi05/YOT/releases).
+2. Run the `.exe` installer:
+   - Installs per-user by default (no administrator UAC prompt required).
+   - Creates Start Menu and Desktop shortcuts.
+   - Adds **"Open Yot Here"** to the Windows Explorer folder right-click context menu.
+   - Registers `yot` on your user `PATH` so you can launch it from any terminal.
+3. **SmartScreen Notice (Unsigned Builds):** If Windows SmartScreen displays _"Windows protected your PC"_, click **More info** → **Run anyway**.
+4. Open a new terminal window and verify the CLI is available:
+   ```powershell
+   yot --version
+   ```
+
+### Linux (`x64` — Ubuntu, Debian, Fedora, Arch)
+
+#### Option A: `.deb` Package (Ubuntu / Debian)
+
+```bash
+sudo apt install ./yot_<version>_amd64.deb
+```
+
+Installs `/usr/bin/yot`, desktop launcher entry (`StartupWMClass=Yot`), and multi-size application icons.
+
+#### Option B: `AppImage` (Universal Linux)
+
+```bash
+chmod +x Yot-<version>.AppImage
+./Yot-<version>.AppImage
+```
+
+> **Ubuntu 24.04+ AppArmor Note:** Newer Ubuntu releases restrict unprivileged user namespaces for standalone AppImages. If the AppImage fails to start due to sandboxing, either install the `.deb` package above or launch with:
+>
+> ```bash
+> ./Yot-<version>.AppImage --no-sandbox
+> ```
+
+---
+
+## Quick Start & CLI
 
 ```bash
 # Open Yot in the current directory
@@ -50,57 +76,65 @@ yot --help
 yot --version
 ```
 
+### Essential Shortcuts
+
+| Action                       | Shortcut                                       |
+| :--------------------------- | :--------------------------------------------- |
+| New Tab / Close Tab          | `Ctrl+Shift+T` / `Ctrl+Shift+W`                |
+| Next / Previous Tab          | `Ctrl+Tab` / `Ctrl+Shift+Tab`                  |
+| Jump to Tab 1–9 / Rename Tab | `Ctrl+1..9` / `Ctrl+Shift+R` (or double-click) |
+| Copy / Paste                 | `Ctrl+Shift+C` / `Ctrl+Shift+V`                |
+| Find in Terminal Scrollback  | `Ctrl+F`                                       |
+| Instant File Search          | `Ctrl+Shift+F`, `Ctrl+P`, or `/find` in prompt |
+| Shortcut & App Launcher      | `Ctrl+K`                                       |
+| Settings                     | `Ctrl+,`                                       |
+
+See [command.md](./command.md) for the complete list of CLI flags, prompt commands, mouse gestures, and customization controls.
+
 ---
 
-## Installation & Platform Notes
+## Building from Source
 
-### Windows 10 / 11
+### Prerequisites
 
-- Run `Yot-Setup-0.1.0.exe` (per-user NSIS installer — no admin UAC prompt required).
-- The installer adds Start Menu & Desktop shortcuts, the _"Open Yot Here"_ Explorer context menu entry, and registers `yot` on your user `PATH`.
-- **Unsigned Beta Builds:** If Windows SmartScreen warns _"Windows protected your PC"_ on an unsigned installer, click **More info → Run anyway**.
+- **Node.js `24+`** and `npm`
+- **Windows:** Visual Studio Build Tools with C++ workload (for native `node-pty` if prebuilds are unavailable)
+- **Linux:** `build-essential`, `python3`, and Electron desktop libraries (`libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0 libdrm2 libgbm1 libasound2t64`)
 
-### Linux (Ubuntu / Debian / Fedora / Arch)
-
-- **`.deb` package:** `sudo apt install ./yot_0.1.0_amd64.deb` (installs `/usr/bin/yot`, desktop entry with `StartupWMClass=Yot`, and multi-size icons).
-- **`AppImage`:** `chmod +x Yot-0.1.0.AppImage && ./Yot-0.1.0.AppImage`.
-  - **Ubuntu 24.04+ AppArmor note:** If unprivileged user namespaces are restricted for AppImages, either install the `.deb` package or run `./Yot-0.1.0.AppImage --no-sandbox`.
-
----
-
-## Development & Packaging
+### Build & Package Commands
 
 ```bash
-# Install dependencies (requires MSVC Build Tools on Windows or build-essential on Linux for node-pty)
+# 1. Clone and install dependencies
+git clone https://github.com/coder-Rishi05/YOT.git
+cd YOT
 npm ci
 
-# Run in development mode
+# 2. Run in development mode
 npm run dev
 
-# Quality checks & tests
+# 3. Run checks, tests, and benchmarks
 npm run format:check
 npm run lint
 npm run typecheck
 npm test
 npm run build
 npm run test:e2e
-
-# Benchmarks
 npm run bench:search
 npm run bench:pty
 
-# Build installers (outputs to ./release/)
-npm run dist:win
-npm run dist:linux
+# 4. Build OS installers (artifacts written to ./release/)
+npm run dist:win     # Windows NSIS .exe + portable .zip
+npm run dist:linux   # Linux AppImage + .deb
 ```
 
 ---
 
 ## Documentation
 
+- [Commands, Shortcuts & Features Reference](./command.md)
 - [Architecture Overview](./docs/architecture.md)
 - [Performance Benchmarks](./docs/benchmarks.md)
 - [Window Chrome & Compositor Notes](./docs/window-chrome.md)
 - [Sprite Sheet Format & Reactions](./docs/sprite-format.md)
+- [Test & Crash Audit Report](./crash.md)
 - [Changelog](./CHANGELOG.md)
-- [Implementation Plan](./plan.md)
