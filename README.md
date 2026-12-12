@@ -4,6 +4,8 @@
 
 ---
 
+![alt text](assets/images/image.png)
+
 ## Highlights
 
 - **Native PTY + WebGL Rendering:** Connects directly to PowerShell (`pwsh`, `powershell.exe`), Command Prompt (`cmd.exe`), and WSL/WSL2 on Windows via ConPTY, and `bash`, `zsh`, `fish`, or any `/etc/shells` shell on Linux via `forkpty`, rendered with `@xterm/xterm` + `@xterm/addon-webgl` (`795.6 ms` cold startup to first PTY data, `120 fps` post-flood UI, `15.3 MB` incremental RAM per extra tab).
