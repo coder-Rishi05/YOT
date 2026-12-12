@@ -30,6 +30,35 @@ test('toggles pixel mode & CRT scanlines, switches companions, previews reaction
     await expect(companion).toBeVisible();
     await expect(companion).toHaveAttribute('data-character-id', 'bit-neko');
 
+    // Cloud-shaped startup greeting appears above the character
+    const cloud = window.getByTestId('companion-greeting-cloud');
+    await expect(cloud).toBeVisible();
+    await expect(cloud).toContainText('Hi! What building today?');
+
+    // Dragging far past bottom-right edge keeps at least half of the companion visible
+    const compBox = await companion.boundingBox();
+    const hostBox = await window.locator('.terminal-host').boundingBox();
+    if (!compBox || !hostBox) {
+      throw new Error('Expected companion and terminal-host bounding boxes');
+    }
+    const startX = compBox.x + compBox.width / 2;
+    const startY = compBox.y + compBox.height / 2;
+    await window.mouse.move(startX, startY);
+    await window.mouse.down();
+    await window.mouse.move(hostBox.x + hostBox.width + 300, hostBox.y + hostBox.height + 300, {
+      steps: 8,
+    });
+    await window.mouse.up();
+
+    const clampedBox = await companion.boundingBox();
+    if (!clampedBox) {
+      throw new Error('Expected clamped companion bounding box');
+    }
+    expect(clampedBox.x).toBeLessThanOrEqual(hostBox.x + hostBox.width - clampedBox.width / 2 + 2);
+    expect(clampedBox.y).toBeLessThanOrEqual(
+      hostBox.y + hostBox.height - clampedBox.height / 2 + 2,
+    );
+
     // Open Settings -> Appearance -> Pixel Mode + CRT Scanlines
     await window.keyboard.press('Control+,');
     await window.getByTestId('settings-tab-appearance').click();

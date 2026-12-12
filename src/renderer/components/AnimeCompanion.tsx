@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { EyeOff } from 'lucide-react';
 import type { LoadedSpritePack, SpriteAnimationName } from '@shared/sprites';
+import { clampCompanionDragOffset } from '../utils/companion-bounds';
 
 export interface AnimeCompanionProps {
   enabled: boolean;
@@ -23,9 +24,11 @@ export function AnimeCompanion({
   onReactionComplete,
   onHide,
 }: AnimeCompanionProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const [imageReady, setImageReady] = useState(false);
+  const [showGreeting, setShowGreeting] = useState(true);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragStateRef = useRef<{
     startX: number;
@@ -35,9 +38,41 @@ export function AnimeCompanion({
   } | null>(null);
   const onReactionCompleteRef = useRef(onReactionComplete);
 
+  const clampToHost = useCallback((rawX: number, rawY: number) => {
+    const el = rootRef.current;
+    const host = el?.parentElement;
+    if (!el || !host) return { x: rawX, y: rawY };
+    return clampCompanionDragOffset(rawX, rawY, {
+      baseLeft: el.offsetLeft,
+      baseTop: el.offsetTop,
+      width: el.offsetWidth,
+      height: el.offsetHeight,
+      hostWidth: host.clientWidth,
+      hostHeight: host.clientHeight,
+    });
+  }, []);
+
   useEffect(() => {
     onReactionCompleteRef.current = onReactionComplete;
   }, [onReactionComplete]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = window.setTimeout(() => {
+      setShowGreeting(false);
+    }, 7500);
+    return () => window.clearTimeout(timer);
+  }, [enabled]);
+
+  useEffect(() => {
+    const host = rootRef.current?.parentElement;
+    if (!host) return;
+    const observer = new ResizeObserver(() => {
+      setDragOffset((prev) => clampToHost(prev.x, prev.y));
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [clampToHost, enabled, position, scale]);
 
   useEffect(() => {
     if (!pack) return;
@@ -150,6 +185,7 @@ export function AnimeCompanion({
 
   return (
     <div
+      ref={rootRef}
       className={`anime-companion pos-${position}`}
       data-testid="anime-companion"
       data-character-id={pack.manifest.id}
@@ -171,15 +207,33 @@ export function AnimeCompanion({
       onPointerMove={(e) => {
         const drag = dragStateRef.current;
         if (!drag) return;
-        setDragOffset({
-          x: drag.origX + (e.clientX - drag.startX),
-          y: drag.origY + (e.clientY - drag.startY),
-        });
+        const next = clampToHost(
+          drag.origX + (e.clientX - drag.startX),
+          drag.origY + (e.clientY - drag.startY),
+        );
+        setDragOffset(next);
       }}
       onPointerUp={() => {
         dragStateRef.current = null;
       }}
     >
+      {showGreeting && (
+        <button
+          type="button"
+          className={`companion-cloud-dialog ${position === 'top-right' ? 'is-below' : 'is-above'} ${position === 'bottom-left' ? 'align-left' : 'align-right'}`}
+          data-testid="companion-greeting-cloud"
+          aria-label="Greeting from companion: Hi! What building today?"
+          title="Click to dismiss"
+          onClick={() => setShowGreeting(false)}
+        >
+          <span className="cloud-puff cloud-puff-1" aria-hidden="true" />
+          <span className="cloud-puff cloud-puff-2" aria-hidden="true" />
+          <span className="cloud-puff cloud-puff-3" aria-hidden="true" />
+          <span className="cloud-body">Hi! What building today?</span>
+          <span className="cloud-tail-dot cloud-tail-lg" aria-hidden="true" />
+          <span className="cloud-tail-dot cloud-tail-sm" aria-hidden="true" />
+        </button>
+      )}
       <button
         type="button"
         className="companion-hide-btn"

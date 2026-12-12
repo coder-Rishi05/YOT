@@ -1,20 +1,24 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { test, expect, _electron as electron } from '@playwright/test';
-import { resolve } from 'node:path';
 
-function cleanElectronEnv(): Record<string, string> {
+function cleanElectronEnv(configDir: string): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== 'ELECTRON_RUN_AS_NODE') {
       env[key] = value;
     }
   }
+  env.YOT_CONFIG_DIR = configDir;
   return env;
 }
 
 test('renders Mac-style traffic lights, toggles maximize, minimizes, and closes cleanly', async () => {
+  const configDir = mkdtempSync(join(tmpdir(), 'yot-e2e-win-'));
   const electronApp = await electron.launch({
     args: [resolve(process.cwd())],
-    env: cleanElectronEnv(),
+    env: cleanElectronEnv(configDir),
   });
 
   try {
@@ -36,11 +40,12 @@ test('renders Mac-style traffic lights, toggles maximize, minimizes, and closes 
     await window.getByTestId('btn-maximize').click();
     await expect(shell).toHaveAttribute('data-maximized', 'false');
 
-    // Double-click title bar toggles maximize & restore
-    await titlebar.dblclick({ position: { x: 420, y: 18 } });
+    // Double-click title bar drag region toggles maximize & restore
+    const dragRegion = window.getByTestId('titlebar-drag-region');
+    await dragRegion.dblclick();
     await expect(shell).toHaveAttribute('data-maximized', 'true');
 
-    await titlebar.dblclick({ position: { x: 420, y: 18 } });
+    await dragRegion.dblclick();
     await expect(shell).toHaveAttribute('data-maximized', 'false');
 
     // Minimize button minimizes native BrowserWindow
@@ -63,5 +68,6 @@ test('renders Mac-style traffic lights, toggles maximize, minimizes, and closes 
     await closedPromise;
   } finally {
     await electronApp.close();
+    rmSync(configDir, { recursive: true, force: true });
   }
 });
